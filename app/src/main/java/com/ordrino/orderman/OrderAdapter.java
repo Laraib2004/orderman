@@ -2,6 +2,11 @@ package com.ordrino.orderman;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -48,15 +53,26 @@ public class OrderAdapter extends RecyclerView.Adapter<OrderAdapter.OrderViewHol
     public void onBindViewHolder(@NonNull OrderViewHolder holder, int position) {
         Order model = orderList.get(position);
 
-        holder.tvTableNumber.setText(context.getString(R.string.table_number, model.getTableNr()));
+        String title = context.getString(R.string.table_number, model.getTableNr());
+        if (model.getStation() != null) title += " · " + context.getString(Station.label(model.getStation()));
+        holder.tvTableNumber.setText(title);
 
-        StringBuilder itemsList = new StringBuilder();
+        // Notes are what the cook must not miss: own line, bold, in warning colour
+        SpannableStringBuilder itemsList = new SpannableStringBuilder();
         if (model.getOrderedItems() != null) {
             for (OrderItem item : model.getOrderedItems()) {
-                itemsList.append(item.getQuantity()).append(" × ").append(item.getName()).append("\n");
+                if (itemsList.length() > 0) itemsList.append("\n");
+                itemsList.append(item.getQuantity() + " × " + item.getName());
+                if (item.getNote() != null && !item.getNote().isEmpty()) {
+                    int start = itemsList.length();
+                    itemsList.append("\n   ⚠ ").append(item.getNote());
+                    itemsList.setSpan(new ForegroundColorSpan(ContextCompat.getColor(context, R.color.busy)),
+                            start, itemsList.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    itemsList.setSpan(new StyleSpan(Typeface.BOLD), start, itemsList.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
             }
         }
-        holder.tvOrderItems.setText(itemsList.toString().trim());
+        holder.tvOrderItems.setText(itemsList);
 
         if (model.getTimestamp() != null) {
             String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(model.getTimestamp());

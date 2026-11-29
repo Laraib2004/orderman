@@ -65,7 +65,8 @@ public class MenuManagementItemAdapter extends FirestoreRecyclerAdapter<MenuItem
         holder.textViewDescription.setVisibility(description == null || description.isEmpty() ? View.GONE : View.VISIBLE);
         String vat = model.getVatRate() != null ? " · VAT " + VatRate.normalize(model.getVatRate()) + "%" : "";
         holder.textViewPrice.setText(String.format("€%.2f", model.getPrice()) + vat);
-        holder.textViewCategory.setText(model.getCategory() + " · " + model.getType());
+        holder.textViewCategory.setText(model.getCategory() + " · "
+                + holder.itemView.getContext().getString(Station.label(Station.of(model))));
         holder.textViewAvailable.setVisibility(model.isAvailable() ? View.GONE : View.VISIBLE);
     }
 

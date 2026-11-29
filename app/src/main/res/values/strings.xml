@@ -19,8 +19,10 @@
     <string name="tile_tables">Tables and orders</string>
     <string name="tile_tables_subtitle">Take orders and get paid</string>
     <string name="tile_kitchen">Kitchen orders</string>
+    <string name="tile_all_stations">Orders to prepare</string>
     <string name="tile_bar">Bar orders</string>
     <string name="tile_queue_subtitle">See what needs to be prepared</string>
+    <string name="tile_all_stations_subtitle">Kitchen, bar and pizzeria: what is ready to serve</string>
     <string name="tile_menu">Menu</string>
     <string name="tile_menu_subtitle">Dishes, drinks, prices and VAT</string>
     <string name="tile_edit_tables">Set up tables</string>
@@ -84,7 +86,7 @@
     <string name="order_bill_total">Table %1$d · Bill so far €%2$.2f</string>
     <string name="order_new_items">Not sent yet: %1$d item(s) · €%2$.2f</string>
     <string name="order_nothing_new">Tap + to add dishes and drinks.</string>
-    <string name="order_send">Send to kitchen</string>
+    <string name="order_send">Send order</string>
     <string name="order_view_bill">Bill and payment</string>
     <string name="order_receipts">Receipts</string>
 
@@ -116,6 +118,9 @@
     <string name="card_payments_continue">Continue setup</string>
     <string name="card_payments_manage">Open Stripe details</string>
     <string name="card_payments_unknown">Could not check card payments: %1$s</string>
+    <string name="card_payments_waking_up">Checking… the server may be waking up, this can take up to a minute.</string>
+    <string name="card_payments_timeout">the server did not answer in time</string>
+    <string name="try_again">Try again</string>
 
     <!-- Staff -->
     <string name="title_staff">Staff</string>
@@ -134,6 +139,29 @@
 
 Email: %1$s
 Password: %2$s</string>
+
+    <!-- Notes on ordered items -->
+    <string name="note_button">Add a note</string>
+    <string name="note_title">Note for %1$s</string>
+    <string name="note_hint">Note for the kitchen</string>
+    <string name="note_explain">The note is for ONE portion. Tap \"Add a note\" again for another portion with a different note.</string>
+    <string name="note_add">Add with note</string>
+    <string name="note_lactose">Lactose intolerant</string>
+    <string name="note_gluten">Gluten free</string>
+    <string name="note_nuts">Nut allergy</string>
+    <string name="note_vegetarian">Vegetarian</string>
+    <string name="note_no_onion">No onion</string>
+    <string name="note_well_done">Well done</string>
+
+    <!-- Stations -->
+    <string name="station_kitchen">Kitchen</string>
+    <string name="station_bar">Bar</string>
+    <string name="station_pizzeria">Pizzeria</string>
+    <string name="station_all">All</string>
+    <string name="menu_item_station">Prepared by</string>
+    <string name="menu_item_station_help">Orders are sent to this station\'s screen.</string>
+    <string name="role_pizzeria">Pizzeria</string>
+    <string name="tile_pizzeria">Pizzeria orders</string>
 
     <!-- Misc -->
     <string name="sub_total_placeholder">Total</string>

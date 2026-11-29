@@ -23,6 +23,8 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     // Map to store quantities for each menu item, keyed by MenuItemId
     private Map<String, Integer> itemQuantities = new HashMap<>();
     private String searchText = "";
+    // menuItemId -> notes of the units being added, e.g. "1 × lactose intolerant"
+    private final Map<String, String> notes = new HashMap<>();
     private Runnable onDataChanged;
 
     public MenuItemAdapter(@NonNull FirestoreRecyclerOptions<MenuItem> options) {
@@ -62,6 +64,9 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
         int quantity = stored != null ? stored : 0;
         holder.textViewItemQuantity.setText(String.valueOf(quantity));
         holder.buttonMinus.setEnabled(quantity > 0);
+        String itemNotes = notes.get(model.getId());
+        holder.textViewNotes.setText(itemNotes);
+        holder.textViewNotes.setVisibility(itemNotes == null || itemNotes.isEmpty() ? View.GONE : View.VISIBLE);
         // Items being added stand out with a blue frame
         holder.card.setStrokeWidth(quantity > 0 ? dp(holder.itemView, 3) : 0);
     }
@@ -115,6 +120,7 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     public interface OnItemQuantityChangeListener {
         void onPlusClick(MenuItem menuItem, int position, int currentQuantity);
         void onMinusClick(MenuItem menuItem, int position, int currentQuantity);
+        void onNoteClick(MenuItem menuItem);
     }
 
     public void setOnItemQuantityChangeListener(OnItemQuantityChangeListener listener) {
@@ -139,6 +145,15 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
         }
     }
 
+    /** Notes of the units being added, shown on the dish's card. */
+    public void setNotes(String menuItemId, String text) {
+        if (text == null || text.isEmpty()) notes.remove(menuItemId);
+        else notes.put(menuItemId, text);
+        for (int i = 0; i < getItemCount(); i++) {
+            if (menuItemId.equals(getItem(i).getId())) notifyItemChanged(i);
+        }
+    }
+
     // Method to get all currently selected items and their quantities
     // This will be called when "Send Order" is clicked
     public Map<String, Integer> getSelectedItemsWithQuantities() {
@@ -154,6 +169,7 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
         TextView textViewItemQuantity;
         Button buttonPlus;
         Button buttonMinus;
+        TextView textViewNotes;
 
         public MenuItemHolder(@NonNull View itemView) {
             super(itemView);
@@ -164,6 +180,11 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
             textViewItemQuantity = itemView.findViewById(R.id.text_view_item_quantity);
             buttonPlus = itemView.findViewById(R.id.button_plus);
             buttonMinus = itemView.findViewById(R.id.button_minus);
+            textViewNotes = itemView.findViewById(R.id.text_view_item_notes);
+            itemView.findViewById(R.id.button_note).setOnClickListener(v -> {
+                int position = getBindingAdapterPosition();
+                if (position != RecyclerView.NO_POSITION && listener != null) listener.onNoteClick(getItem(position));
+            });
 
             // Set up click listeners for the new buttons
             buttonPlus.setOnClickListener(v -> {

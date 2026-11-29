@@ -105,7 +105,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="@string/menu_item_type"
+            android:text="@string/menu_item_station"
             android:textAppearance="@style/Ordrino.Text.Heading"
             android:textSize="19sp" />
 
@@ -114,6 +114,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="60dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/menu_item_station_help"
+            android:textAppearance="@style/Ordrino.Text.Hint"
+            android:textSize="15sp" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"

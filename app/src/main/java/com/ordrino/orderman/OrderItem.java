@@ -5,6 +5,7 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 import com.google.firebase.firestore.DocumentId;
+import com.google.firebase.firestore.Exclude;
 
 public class OrderItem implements  Parcelable {
 
@@ -17,6 +18,8 @@ public class OrderItem implements  Parcelable {
     private String category;
     private String type;
     private String status; // e.g., "Preparing", "Sent", "Served"
+    private String note;    // e.g. "lactose intolerant", shown to the kitchen; null when none
+    private String station; // kitchen / bar / pizzeria, see Station
 
     public OrderItem() {
         // Required empty constructor for Firestore
@@ -97,6 +100,38 @@ public class OrderItem implements  Parcelable {
         this.status = status;
     }
 
+    public String getNote() {
+        return note;
+    }
+
+    public void setNote(String note) {
+        this.note = note;
+    }
+
+    public String getStation() {
+        return station;
+    }
+
+    public void setStation(String station) {
+        this.station = station;
+    }
+
+    /** Same dish with the same note: these units are one line on the bill and on a ticket. */
+    @Exclude
+    public String lineKey() {
+        String dish = menuItemId != null ? menuItemId : id;
+        return dish + "|" + (note == null ? "" : note.trim());
+    }
+
+    /** A copy with another quantity and status; keeps the menu item, note and station. */
+    public OrderItem copy(int newQuantity, String newStatus) {
+        OrderItem copy = new OrderItem(menuItemId != null ? menuItemId : id, name, price, newQuantity, category, type, newStatus);
+        copy.setId(id);
+        copy.setNote(note);
+        copy.setStation(station);
+        return copy;
+    }
+
     // START PARCELABLE IMPLEMENTATION
 
     protected OrderItem(Parcel in) {
@@ -108,6 +143,8 @@ public class OrderItem implements  Parcelable {
         category = in.readString();
         type = in.readString();
         status = in.readString();
+        note = in.readString();
+        station = in.readString();
     }
 
     public static final Parcelable.Creator<OrderItem> CREATOR = new Parcelable.Creator<OrderItem>() {
@@ -137,5 +174,7 @@ public class OrderItem implements  Parcelable {
         dest.writeString(category);
         dest.writeString(type);
         dest.writeString(status);
+        dest.writeString(note);
+        dest.writeString(station);
     }
 }

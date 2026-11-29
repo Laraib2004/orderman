@@ -28,6 +28,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
     private EditText name, address, postalCode, city, province, vatNumber;
     private String backendUrl;
     private String restaurantId;
+    private boolean retryStatusOnClick;
     private Spinner defaultVat;
     private Button save;
 
@@ -62,7 +63,10 @@ public class RestaurantSettingsActivity extends BaseActivity {
                 .addOnSuccessListener(this::show)
                 .addOnFailureListener(e -> Toast.makeText(this, "Could not load: " + e.getMessage(), Toast.LENGTH_LONG).show());
         save.setOnClickListener(v -> saveSettings());
-        findViewById(R.id.button_card_payments).setOnClickListener(v -> openCardPaymentSetup());
+        findViewById(R.id.button_card_payments).setOnClickListener(v -> {
+            if (retryStatusOnClick) loadCardPaymentStatus();
+            else openCardPaymentSetup();
+        });
     }
 
     @Override
@@ -75,10 +79,19 @@ public class RestaurantSettingsActivity extends BaseActivity {
     private void loadCardPaymentStatus() {
         TextView status = findViewById(R.id.text_card_payments_status);
         Button button = findViewById(R.id.button_card_payments);
+        status.setText(R.string.card_payments_checking);
+        button.setVisibility(View.GONE);
+        // The free server sleeps when idle and needs up to a minute to wake up
+        status.postDelayed(() -> {
+            if (getString(R.string.card_payments_checking).contentEquals(status.getText())) {
+                status.setText(R.string.card_payments_waking_up);
+            }
+        }, 4000);
         new CustomConnectionTokenProvider(restaurantId, backendUrl).fetchCardPaymentStatus(
                 new CustomConnectionTokenProvider.TextCallback() {
                     @Override
                     public void onSuccess(String value) {
+                        retryStatusOnClick = false;
                         button.setVisibility(View.VISIBLE);
                         if ("ready".equals(value)) {
                             status.setText(R.string.card_payments_ready);
@@ -94,8 +107,12 @@ public class RestaurantSettingsActivity extends BaseActivity {
 
                     @Override
                     public void onFailure(Exception e) {
-                        status.setText(getString(R.string.card_payments_unknown, e.getMessage()));
-                        button.setVisibility(View.GONE);
+                        String reason = e instanceof java.net.SocketTimeoutException
+                                ? getString(R.string.card_payments_timeout) : e.getMessage();
+                        status.setText(getString(R.string.card_payments_unknown, reason));
+                        button.setVisibility(View.VISIBLE);
+                        button.setText(R.string.try_again);
+                        retryStatusOnClick = true;
                     }
                 });
     }

@@ -47,6 +47,9 @@ public class OrderSummaryAdapter extends FirestoreRecyclerAdapter<OrderItem, Ord
     protected void onBindViewHolder(@NonNull OrderItemHolder holder, int position, @NonNull OrderItem model) {
         holder.textViewName.setText(model.getQuantity() + " × " + model.getName());
         holder.textViewQuantity.setText("On the bill: " + model.getQuantity());
+        boolean hasNote = model.getNote() != null && !model.getNote().isEmpty();
+        holder.textViewNote.setVisibility(hasNote ? View.VISIBLE : View.GONE);
+        if (hasNote) holder.textViewNote.setText("Note: " + model.getNote());
         holder.textViewPrice.setText(String.format("€%.2f", model.getPrice() * model.getQuantity()));
 
         // --- SELECTION LOGIC ---
@@ -198,10 +201,12 @@ public class OrderSummaryAdapter extends FirestoreRecyclerAdapter<OrderItem, Ord
         View buttonSelectionIncrement;
         View buttonSelectionDecrement;
         TextView textViewSelectedQuantity;
+        TextView textViewNote;
 
         public OrderItemHolder(@NonNull View itemView) {
             super(itemView);
             card = itemView.findViewById(R.id.bill_item_card);
+            textViewNote = itemView.findViewById(R.id.text_view_order_item_note);
             textViewName = itemView.findViewById(R.id.text_view_order_item_name);
             textViewQuantity = itemView.findViewById(R.id.text_view_order_item_quantity);
             textViewPrice = itemView.findViewById(R.id.text_view_order_item_price);

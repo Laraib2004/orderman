@@ -19,6 +19,8 @@ public class MenuItem implements Serializable {
     private String prodId;
     // VAT code for the fiscal receipt ("10", "22", ...), chosen by the manager. See VatRate.
     private String vatRate;
+    // Where it is prepared: kitchen / bar / pizzeria (see Station)
+    private String station;
 
     // Required public no-argument constructor for Firestore deserialization
     public MenuItem() {}
@@ -66,4 +68,6 @@ public class MenuItem implements Serializable {
     public void setProdId(String prodId) { this.prodId = prodId; }
     public String getVatRate() { return vatRate; }
     public void setVatRate(String vatRate) { this.vatRate = vatRate; }
+    public String getStation() { return station; }
+    public void setStation(String station) { this.station = station; }
 }

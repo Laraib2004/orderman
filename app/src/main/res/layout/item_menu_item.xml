@@ -59,6 +59,31 @@
                 android:textAppearance="@style/Ordrino.Text.Hint"
                 android:textSize="15sp"
                 tools:text="Egg, guanciale, pecorino" />
+
+            <!-- Notes of the units being added, e.g. "1 × lactose intolerant" -->
+            <TextView
+                android:id="@+id/text_view_item_notes"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/warning"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="1 × lactose intolerant"
+                tools:visibility="visible" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_note"
+                style="@style/Widget.Material3.Button.TextButton.Icon"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:minHeight="48dp"
+                android:text="@string/note_button"
+                android:textSize="17sp"
+                app:icon="@drawable/ic_edit"
+                app:iconSize="20dp" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

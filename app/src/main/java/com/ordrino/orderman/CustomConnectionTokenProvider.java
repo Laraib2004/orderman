@@ -70,6 +70,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     // Render's free tier needs a while to wake up, and fiscalization polls A-Cube for up to ~15s.
     private static final int CONNECT_TIMEOUT_MS = 30_000;
     private static final int READ_TIMEOUT_MS = 90_000;
+    private static final int STATUS_TIMEOUT_MS = 20_000;
 
     // Must run on a background thread: waits for Firebase to hand out the login token.
     private HttpURLConnection openPost(String path) throws Exception {
@@ -412,7 +413,11 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     public void fetchCardPaymentStatus(TextCallback callback) {
         executor.execute(() -> {
             try {
-                JSONObject status = readJson(open("/connect/status", "GET"));
+                HttpURLConnection conn = open("/connect/status", "GET");
+                // A status check should not keep the screen waiting as long as a payment may
+                conn.setConnectTimeout(STATUS_TIMEOUT_MS);
+                conn.setReadTimeout(STATUS_TIMEOUT_MS);
+                JSONObject status = readJson(conn);
                 String result = status.optBoolean("charges_enabled") ? "ready"
                         : status.optBoolean("connected") ? "unfinished" : "not_set_up";
                 mainHandler.post(() -> callback.onSuccess(result));

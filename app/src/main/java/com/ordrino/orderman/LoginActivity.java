@@ -158,6 +158,7 @@ public class LoginActivity extends AppCompatActivity {
             case "waiter":
             case "kitchen_preparer":
             case "barkeeper_preparer":
+            case "pizzeria_preparer":
                 break;
             default:
                 Toast.makeText(LoginActivity.this, "This account has no role in the app. Please contact your manager.", Toast.LENGTH_LONG).show();

@@ -92,6 +92,14 @@
                 android:minHeight="56dp"
                 android:text="@string/role_bar"
                 android:textSize="19sp" />
+
+            <RadioButton
+                android:id="@+id/radio_role_pizzeria"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="@string/role_pizzeria"
+                android:textSize="19sp" />
         </RadioGroup>
     </LinearLayout>
 </ScrollView>

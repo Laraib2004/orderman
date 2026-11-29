@@ -65,7 +65,6 @@ public class OrderSummaryActivity extends BaseActivity {
     private ProgressBar progressBar;
 
     private String restaurantId;
-    private String orderQueueId;
     private String tableId;
     private String backendUrl;
     private int tableNumber;
@@ -151,17 +150,6 @@ public class OrderSummaryActivity extends BaseActivity {
             return;
         }
 
-        // Fetch the activeOrderQueueId from the table document
-        tableDocRef.get().addOnSuccessListener(snapshot -> {
-            // Tables that only received items via a transfer have no kitchen ticket; that's fine.
-            if (snapshot.exists() && snapshot.contains("activeOrderQueueId")) {
-                orderQueueId = snapshot.getString("activeOrderQueueId");
-                Log.d(TAG, "Fetched active OrderQueue ID: " + orderQueueId);
-            }
-        }).addOnFailureListener(e -> {
-            Log.e(TAG, "Failed to fetch table data for active order ID.", e);
-        });
-
         restaurantDocRef.get().addOnCompleteListener(task -> {
             if (task.isSuccessful()) {
                 DocumentSnapshot document = task.getResult();
@@ -201,15 +189,7 @@ public class OrderSummaryActivity extends BaseActivity {
                     calculatedSubTotal += originalItem.getPrice() * selectedQuantity;
 
                     // Create a new OrderItem object representing *only* the quantity being paid
-                    OrderItem paidItem = new OrderItem(
-                            itemId,
-                            originalItem.getName(),
-                            originalItem.getPrice(),
-                            selectedQuantity, // Use the selected quantity
-                            originalItem.getCategory(),
-                            originalItem.getType(),
-                            originalItem.getStatus()
-                    );
+                    OrderItem paidItem = originalItem.copy(selectedQuantity, originalItem.getStatus());
                     paidItem.setId(originalItem.getId());
                     selectedItemsList.add(paidItem);
                 }
@@ -282,15 +262,7 @@ public class OrderSummaryActivity extends BaseActivity {
                             totalPriceOfSelectedItems += originalItem.getPrice() * selectedQuantity;
 
                             // Create a new OrderItem object representing *only* the quantity being paid
-                            OrderItem paidItem = new OrderItem(
-                                    itemId,
-                                    originalItem.getName(),
-                                    originalItem.getPrice(),
-                                    selectedQuantity, // Use the selected quantity
-                                    originalItem.getCategory(),
-                                    originalItem.getType(),
-                                    originalItem.getStatus()
-                            );
+                            OrderItem paidItem = originalItem.copy(selectedQuantity, originalItem.getStatus());
                             paidItem.setId(originalItem.getId());
                             selectedItemsList.add(paidItem);
                         }
@@ -326,15 +298,7 @@ public class OrderSummaryActivity extends BaseActivity {
                     int transferQuantity = itemsToTransferQuantities.get(itemId);
 
                     // Create a new OrderItem representing *only* the quantity being transferred
-                    OrderItem transferItem = new OrderItem(
-                            itemId,
-                            originalItem.getName(),
-                            originalItem.getPrice(),
-                            transferQuantity, // Use the selected quantity
-                            originalItem.getCategory(),
-                            originalItem.getType(),
-                            originalItem.getStatus()
-                    );
+                    OrderItem transferItem = originalItem.copy(transferQuantity, originalItem.getStatus());
                     transferItem.setId(originalItem.getId());
                     itemsToTransferMap.put(itemId, transferItem);
                 }
@@ -357,10 +321,7 @@ public class OrderSummaryActivity extends BaseActivity {
                 int selectedQuantity = itemsToPayQuantities.get(itemId);
 
                 // Create a new OrderItem object representing *only* the quantity being paid
-                OrderItem paidItem = new OrderItem(
-                        itemId, originalItem.getName(), originalItem.getPrice(), selectedQuantity,
-                        originalItem.getCategory(), originalItem.getType(), originalItem.getStatus()
-                );
+                OrderItem paidItem = originalItem.copy(selectedQuantity, originalItem.getStatus());
                 list.add(paidItem);
             }
         }
@@ -441,139 +402,112 @@ public class OrderSummaryActivity extends BaseActivity {
 
     private void transferSelectedItems(Map<String, OrderItem> itemsToTransfer, Table destinationTable) {
         showProgressBar();
-        Log.d(TAG, "Attempting to transfer " + itemsToTransfer.size() + " items from Table " + tableNumber + " to Table " + destinationTable.getNumber());
-
         DocumentReference destTableDocRef = tablesRef.document(destinationTable.getId());
         CollectionReference destOrderRef = destTableDocRef.collection("currentOrder");
-        CollectionReference orderQueueRef = restaurantDocRef.collection("orderQueue");
-        DocumentReference activeTicketRef = (orderQueueId == null || orderQueueId.isEmpty())
-                ? null : orderQueueRef.document(orderQueueId);
+        CollectionReference queue = restaurantDocRef.collection("orderQueue");
 
         db.runTransaction(transaction -> {
-
             // --- PHASE 1: READS ---
-
             DocumentSnapshot sourceTableSnapshot = transaction.get(tableDocRef);
             DocumentSnapshot destTableSnapshot = transaction.get(destTableDocRef);
-            DocumentSnapshot ticketSnapshot = activeTicketRef != null ? transaction.get(activeTicketRef) : null;
 
-            // 1. Read all destination items for merging
-            Map<String, DocumentSnapshot> destOrderSnapshots = new HashMap<>();
-            for(String itemId : itemsToTransfer.keySet()){
-                DocumentReference destItemRef = destOrderRef.document(itemId);
-                destOrderSnapshots.put(itemId, transaction.get(destItemRef));
+            Map<String, DocumentSnapshot> destLines = new HashMap<>();
+            Map<String, DocumentSnapshot> sourceLines = new HashMap<>();
+            for (String lineId : itemsToTransfer.keySet()) {
+                destLines.put(lineId, transaction.get(destOrderRef.document(lineId)));
+                sourceLines.put(lineId, transaction.get(itemsOrderedRef.document(lineId)));
             }
 
-            // 2. Read all SOURCE items for updating/deleting
-            Map<String, DocumentSnapshot> sourceOrderSnapshots = new HashMap<>();
-            for(String itemId : itemsToTransfer.keySet()){
-                DocumentReference sourceItemRef = itemsOrderedRef.document(itemId);
-                sourceOrderSnapshots.put(itemId, transaction.get(sourceItemRef));
+            // The open ticket of each station involved
+            Map<String, DocumentReference> ticketRefs = new HashMap<>();
+            Map<String, Order> tickets = new HashMap<>();
+            for (OrderItem item : itemsToTransfer.values()) {
+                String station = Station.of(item);
+                if (ticketRefs.containsKey(station)) continue;
+                DocumentReference ref = Tickets.activeRef(sourceTableSnapshot, station, queue);
+                ticketRefs.put(station, ref);
+                // Older tables share one ticket between stations: read it only once
+                Order ticket = null;
+                if (ref != null) {
+                    for (Map.Entry<String, DocumentReference> other : ticketRefs.entrySet()) {
+                        if (other.getValue() != null && other.getValue().equals(ref) && tickets.get(other.getKey()) != null) {
+                            ticket = tickets.get(other.getKey());
+                        }
+                    }
+                    if (ticket == null) ticket = Tickets.openTicketOf(transaction.get(ref));
+                }
+                tickets.put(station, ticket);
             }
 
-            // Freshly created tables have no totalPrice field yet, so getDouble() can return null.
             double sourceTotal = totalPriceOf(sourceTableSnapshot);
             double destTotal = totalPriceOf(destTableSnapshot);
-
             double transferPrice = 0.0;
 
-            // --- PHASE 2: CALCULATIONS AND WRITES ---
-
+            // --- PHASE 2: WRITES ---
+            Map<String, List<OrderItem>> movedByStation = new HashMap<>();
             for (Map.Entry<String, OrderItem> entry : itemsToTransfer.entrySet()) {
-                OrderItem itemToTransfer = entry.getValue();
-                String itemId = itemToTransfer.getId();
-                int transferQuantity = itemToTransfer.getQuantity(); // e.g., 1x Pommes
+                String lineId = entry.getKey();
+                OrderItem item = entry.getValue();
+                int quantity = item.getQuantity();
 
-                // --- A. SOURCE TABLE UPDATE ---
-                DocumentReference sourceItemRef = itemsOrderedRef.document(itemId);
-                DocumentSnapshot sourceItemSnapshot = sourceOrderSnapshots.get(itemId);
+                DocumentSnapshot source = sourceLines.get(lineId);
+                if (source != null && source.exists()) {
+                    OrderItem sourceLine = source.toObject(OrderItem.class);
+                    int remaining = sourceLine.getQuantity() - quantity;
+                    if (remaining > 0) transaction.update(itemsOrderedRef.document(lineId), "quantity", remaining);
+                    else transaction.delete(itemsOrderedRef.document(lineId));
+                }
 
-                if (sourceItemSnapshot != null && sourceItemSnapshot.exists()) {
-                    OrderItem existingSourceItem = sourceItemSnapshot.toObject(OrderItem.class);
-                    int originalSourceQuantity = existingSourceItem.getQuantity(); // e.g., 7x Pommes
-                    int remainingSourceQuantity = originalSourceQuantity - transferQuantity; // 7 - 1 = 6
+                DocumentSnapshot dest = destLines.get(lineId);
+                int destQuantity = quantity;
+                if (dest != null && dest.exists()) destQuantity += dest.toObject(OrderItem.class).getQuantity();
+                // copy() keeps the menu item id (for VAT), the note and the station
+                transaction.set(destOrderRef.document(lineId), item.copy(destQuantity, item.getStatus()));
+                transferPrice += quantity * item.getPrice();
 
-                    if (remainingSourceQuantity > 0) {
-                        // PARTIAL TRANSFER: Update the source item's quantity
-                        transaction.update(sourceItemRef, "quantity", remainingSourceQuantity);
-                    } else {
-                        // FULL TRANSFER: Delete the source item
-                        transaction.delete(sourceItemRef);
+                // Units still being prepared must be served at the new table
+                String station = Station.of(item);
+                Order ticket = tickets.get(station);
+                if (ticket != null) {
+                    int taken = Tickets.take(ticket, item.lineKey(), quantity);
+                    if (taken > 0) {
+                        OrderItem moved = item.copy(taken, "New");
+                        moved.setStation(station);
+                        movedByStation.computeIfAbsent(station, k -> new ArrayList<>()).add(moved);
                     }
                 }
+            }
 
-                // --- B. DESTINATION TABLE UPDATE ---
-
-                DocumentSnapshot destItemSnapshot = destOrderSnapshots.get(itemId);
-                int newQuantityForDest = transferQuantity; // Start with the quantity being transferred
-
-                if (destItemSnapshot != null && destItemSnapshot.exists()) {
-                    OrderItem existingDestItem = destItemSnapshot.toObject(OrderItem.class);
-                    newQuantityForDest += existingDestItem.getQuantity(); // Add to existing destination quantity
-                }
-
-                // Write the new item or updated item to the destination
-                OrderItem updatedItem = new OrderItem(
-                        itemId,
-                        itemToTransfer.getName(),
-                        itemToTransfer.getPrice(),
-                        newQuantityForDest,
-                        itemToTransfer.getCategory(),
-                        itemToTransfer.getType(),
-                        itemToTransfer.getStatus()
-                );
-
-                transaction.set(destOrderRef.document(itemId), updatedItem);
-
-                // --- C. TOTAL PRICE UPDATE ---
-                transferPrice += (transferQuantity * itemToTransfer.getPrice());
+            for (Map.Entry<String, List<OrderItem>> moved : movedByStation.entrySet()) {
+                String station = moved.getKey();
+                Order sourceTicket = tickets.get(station);
+                DocumentReference movedRef = queue.document();
+                // Keep status and time so the station's progress isn't lost
+                transaction.set(movedRef, Tickets.newTicket(destinationTable.getNumber(), station, moved.getValue(),
+                        sourceTicket.getStatus(), sourceTicket.getTimestamp()));
+                transaction.update(destTableDocRef, Tickets.activeField(station), movedRef.getId());
+            }
+            // Save each changed source ticket once
+            List<DocumentReference> written = new ArrayList<>();
+            for (String station : movedByStation.keySet()) {
+                DocumentReference ref = ticketRefs.get(station);
+                if (written.contains(ref)) continue;
+                written.add(ref);
+                Tickets.write(transaction, ref, tickets.get(station));
             }
 
             sourceTotal = Money.round(sourceTotal - transferPrice);
             destTotal = Money.round(destTotal + transferPrice);
             if (Money.isZeroOrLess(sourceTotal)) sourceTotal = 0.0;
-
-            // --- D. KITCHEN TICKET ---
-            // Units still being prepared must be served at the new table, so move them
-            // from this table's open ticket onto a ticket for the destination table.
-            Order ticket = openTicketOf(ticketSnapshot);
-            if (ticket != null) {
-                List<OrderItem> movedItems = new ArrayList<>();
-                for (OrderItem itemToTransfer : itemsToTransfer.values()) {
-                    int taken = takeFromTicket(ticket, menuItemIdOf(itemToTransfer), itemToTransfer.getQuantity());
-                    if (taken > 0) {
-                        movedItems.add(new OrderItem(menuItemIdOf(itemToTransfer), itemToTransfer.getName(),
-                                itemToTransfer.getPrice(), taken, itemToTransfer.getCategory(),
-                                itemToTransfer.getType(), "New"));
-                    }
-                }
-                if (!movedItems.isEmpty()) {
-                    writeTicket(transaction, activeTicketRef, ticket);
-                    DocumentReference movedTicketRef = orderQueueRef.document();
-                    // Keep status and time so the kitchen's progress isn't lost
-                    transaction.set(movedTicketRef, newTicket(destinationTable.getNumber(), movedItems,
-                            ticket.getStatus(), ticket.getTimestamp()));
-                    transaction.update(destTableDocRef, "activeOrderQueueId", movedTicketRef.getId());
-                }
-            }
-
-            // --- E. TABLE TOTALS UPDATE ---
             transaction.update(tableDocRef, "totalPrice", sourceTotal);
-            transaction.update(destTableDocRef, "totalPrice", destTotal);
-            transaction.update(destTableDocRef, "status", "Occupied");
-
-            if (sourceTotal == 0.0) {
-                transaction.update(tableDocRef, "status", "Available");
-            }
-
+            transaction.update(destTableDocRef, "totalPrice", destTotal, "status", "Occupied");
+            if (sourceTotal == 0.0) transaction.update(tableDocRef, "status", "Available");
             return sourceTotal;
         }).addOnSuccessListener(newSourceTotal -> {
             hideProgressBar();
-            Toast.makeText(this, "Selected items transferred to Table " + destinationTable.getNumber() + "!", Toast.LENGTH_LONG).show();
-            Log.d(TAG, "Transfer transaction successful.");
+            Toast.makeText(this, "Moved to Table " + destinationTable.getNumber() + ".", Toast.LENGTH_LONG).show();
             currentTableTotalPrice = newSourceTotal;
             updateSummaryTableInfoDisplay();
-            // Clear the selection after successful transfer
             orderSummaryAdapter.getItemsToPay().clear();
             orderSummaryAdapter.notifyDataSetChanged();
             updatePaymentButtonTotalPrice();
@@ -582,7 +516,7 @@ public class OrderSummaryActivity extends BaseActivity {
             }
         }).addOnFailureListener(e -> {
             hideProgressBar();
-            Toast.makeText(this, "Failed to transfer items: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Could not move the items: " + e.getMessage(), Toast.LENGTH_LONG).show();
             Log.e(TAG, "Transfer transaction failed: ", e);
         });
     }
@@ -788,7 +722,7 @@ public class OrderSummaryActivity extends BaseActivity {
             @Override
             public void onIncrementClick(OrderItem orderItem) {
                 try {
-                    updateItemQuantityInOrderQueueAndTable(restaurantId, orderQueueId, orderItem, 1, false);
+                    updateItemQuantityInOrderQueueAndTable(orderItem, 1, false);
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
@@ -797,7 +731,7 @@ public class OrderSummaryActivity extends BaseActivity {
             @Override
             public void onDecrementClick(OrderItem orderItem) {
                 try {
-                    updateItemQuantityInOrderQueueAndTable(restaurantId, orderQueueId, orderItem, -1, false);
+                    updateItemQuantityInOrderQueueAndTable(orderItem, -1, false);
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
@@ -877,110 +811,73 @@ public class OrderSummaryActivity extends BaseActivity {
         buttonSelectAll.setEnabled(!orderSummaryAdapter.isEverythingSelected());
     }
     /**
-     * Changes the quantity of one item on the table's bill (tables/{id}/currentOrder) and the
-     * table total in one transaction. The bill is the source of truth: the item can come from
-     * several kitchen tickets, so the ticket quantity must never be copied back onto the bill.
-     * The kitchen is kept informed: the active ticket is adjusted when it still has the item,
-     * otherwise an extra unit is sent as a new ticket.
+     * Changes the quantity of one bill line (tables/{id}/currentOrder) and the table total in
+     * one transaction. The bill is the source of truth. The station that prepares the item is
+     * kept informed: its open ticket is adjusted, or extra units go out as a new ticket.
      *
-     * @param removeAll take the item off the bill completely (change is then ignored)
+     * @param removeAll take the line off the bill completely (change is then ignored)
      */
-    private void updateItemQuantityInOrderQueueAndTable(
-            String restaurantId,
-            String orderQueueId, // ID of the active document in 'orderQueue', may be null
-            OrderItem orderItem,
-            int change,
-            boolean removeAll
-    ) {
+    private void updateItemQuantityInOrderQueueAndTable(OrderItem orderItem, int change, boolean removeAll) {
         if (change == 0 && !removeAll) return;
 
-        DocumentReference currentOrderItemRef = itemsOrderedRef.document(orderItem.getId());
-        CollectionReference orderQueueRef = db.collection("restaurants")
-                .document(restaurantId)
-                .collection("orderQueue");
-        DocumentReference activeTicketRef = (orderQueueId == null || orderQueueId.isEmpty())
-                ? null : orderQueueRef.document(orderQueueId);
-        String targetMenuItemId = menuItemIdOf(orderItem);
+        DocumentReference billLineRef = itemsOrderedRef.document(orderItem.getId());
+        CollectionReference queue = restaurantDocRef.collection("orderQueue");
+        String station = Station.of(orderItem);
 
         db.runTransaction((Transaction.Function<Double>) transaction -> {
-
-                    // --- READS: Must be done first ---
-                    DocumentSnapshot itemSnapshot = transaction.get(currentOrderItemRef);
+                    // --- READS (all before any write) ---
+                    DocumentSnapshot lineSnapshot = transaction.get(billLineRef);
                     DocumentSnapshot tableSnapshot = transaction.get(tableDocRef);
-                    DocumentSnapshot ticketSnapshot = activeTicketRef != null ? transaction.get(activeTicketRef) : null;
+                    DocumentReference ticketRef = Tickets.activeRef(tableSnapshot, station, queue);
+                    Order ticket = ticketRef != null ? Tickets.openTicketOf(transaction.get(ticketRef)) : null;
 
-                    OrderItem item = itemSnapshot.toObject(OrderItem.class);
-                    if (item == null) {
+                    OrderItem line = lineSnapshot.toObject(OrderItem.class);
+                    if (line == null) {
                         throw new FirebaseFirestoreException("This item is no longer on the order.",
                                 FirebaseFirestoreException.Code.ABORTED);
                     }
-
-                    int delta = removeAll ? -item.getQuantity() : change;
-                    int newQuantity = item.getQuantity() + delta;
-                    double tableTotal = Money.round(totalPriceOf(tableSnapshot) + delta * item.getPrice());
+                    int delta = removeAll ? -line.getQuantity() : change;
+                    int newQuantity = line.getQuantity() + delta;
+                    double tableTotal = Money.round(totalPriceOf(tableSnapshot) + delta * line.getPrice());
                     if (Money.isZeroOrLess(tableTotal)) tableTotal = 0.0;
 
                     // --- WRITES ---
-                    // 1. The bill
-                    if (newQuantity <= 0) {
-                        transaction.delete(currentOrderItemRef);
-                    } else {
-                        transaction.update(currentOrderItemRef, "quantity", newQuantity);
-                    }
+                    if (newQuantity <= 0) transaction.delete(billLineRef);
+                    else transaction.update(billLineRef, "quantity", newQuantity);
 
                     Map<String, Object> tableUpdates = new HashMap<>();
                     tableUpdates.put("totalPrice", tableTotal);
-                    if (tableTotal == 0.0) {
-                        tableUpdates.put("status", "Available");
-                    }
+                    if (tableTotal == 0.0) tableUpdates.put("status", "Available");
 
-                    // 2. The kitchen ticket, only while it is still being worked on
-                    Order ticket = openTicketOf(ticketSnapshot);
                     if (delta < 0) {
-                        // Cancelled units: stop the kitchen from preparing them
-                        if (ticket != null && takeFromTicket(ticket, targetMenuItemId, -delta) > 0) {
-                            writeTicket(transaction, activeTicketRef, ticket);
+                        // Cancelled units: stop the station from preparing them
+                        if (ticket != null && Tickets.take(ticket, line.lineKey(), -delta) > 0) {
+                            Tickets.write(transaction, ticketRef, ticket);
                         }
+                    } else if (ticket != null && Tickets.add(ticket, line.lineKey(), delta)) {
+                        Tickets.write(transaction, ticketRef, ticket);
                     } else {
-                        boolean ticketUpdated = false;
-                        if (ticket != null) {
-                            for (OrderItem ticketItem : ticket.getOrderedItems()) {
-                                if (targetMenuItemId.equals(ticketItem.getMenuItemId())) {
-                                    ticketItem.setQuantity(ticketItem.getQuantity() + delta);
-                                    ticket.setTotalPrice(Money.round(ticket.getTotalPrice() + delta * ticketItem.getPrice()));
-                                    writeTicket(transaction, activeTicketRef, ticket);
-                                    ticketUpdated = true;
-                                    break;
-                                }
-                            }
-                        }
-                        if (!ticketUpdated) {
-                            // Nothing pending for this item in the kitchen: send the extra units as a new ticket
-                            List<OrderItem> kitchenItems = new ArrayList<>();
-                            kitchenItems.add(new OrderItem(targetMenuItemId, item.getName(), item.getPrice(),
-                                    delta, item.getCategory(), item.getType(), "New"));
-                            DocumentReference newTicketRef = orderQueueRef.document();
-                            transaction.set(newTicketRef, newTicket(tableNumber, kitchenItems, "New", new Date()));
-                            tableUpdates.put("activeOrderQueueId", newTicketRef.getId());
-                        }
+                        // Nothing pending for this line: send the extra units as a new ticket
+                        List<OrderItem> extra = new ArrayList<>();
+                        OrderItem unit = line.copy(delta, "New");
+                        unit.setStation(station);
+                        extra.add(unit);
+                        DocumentReference newTicketRef = queue.document();
+                        transaction.set(newTicketRef, Tickets.newTicket(tableNumber, station, extra, "New", new Date()));
+                        tableUpdates.put(Tickets.activeField(station), newTicketRef.getId());
                     }
 
                     transaction.update(tableDocRef, tableUpdates);
                     return tableTotal;
                 })
                 .addOnSuccessListener(newTableTotal -> {
-                    Log.d(TAG, "Quantity change committed. Table total: " + newTableTotal);
                     if (removeAll) {
-                        Toast.makeText(this, orderItem.getName() + " removed from order.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, orderItem.getName() + " removed from the order.", Toast.LENGTH_SHORT).show();
                         orderSummaryAdapter.getItemsToPay().remove(orderItem.getId());
                     }
                     currentTableTotalPrice = newTableTotal;
                     updateSummaryTableInfoDisplay();
                     updatePaymentButtonTotalPrice();
-                    // A new ticket may have been created; keep using the latest one
-                    tableDocRef.get().addOnSuccessListener(snapshot -> {
-                        if (snapshot.exists()) this.orderQueueId = snapshot.getString("activeOrderQueueId");
-                    });
                     if (newTableTotal == 0.0) {
                         finish(); // Last item removed, table is free again
                     }
@@ -998,70 +895,12 @@ public class OrderSummaryActivity extends BaseActivity {
         return total != null ? total : 0.0;
     }
 
-    // Items that arrived via OrderItem's Parcelable lose menuItemId; the document id is the same value.
-    private static String menuItemIdOf(OrderItem item) {
-        return item.getMenuItemId() != null ? item.getMenuItemId() : item.getId();
-    }
-
-    // The kitchen ticket behind a snapshot, or null if it is gone or already served.
-    private static Order openTicketOf(DocumentSnapshot ticketSnapshot) {
-        if (ticketSnapshot == null || !ticketSnapshot.exists()) return null;
-        Order ticket = ticketSnapshot.toObject(Order.class);
-        if (ticket == null || ticket.getOrderedItems() == null || "Served".equals(ticket.getStatus())) return null;
-        return ticket;
-    }
-
-    /**
-     * Takes up to {@code quantity} units of an item off a kitchen ticket (in memory) and
-     * returns how many were actually taken off; 0 if the ticket doesn't contain the item.
-     */
-    private static int takeFromTicket(Order ticket, String menuItemId, int quantity) {
-        List<OrderItem> ticketItems = ticket.getOrderedItems();
-        for (int i = 0; i < ticketItems.size(); i++) {
-            OrderItem ticketItem = ticketItems.get(i);
-            if (menuItemId.equals(ticketItem.getMenuItemId())) {
-                int taken = Math.min(quantity, ticketItem.getQuantity());
-                if (ticketItem.getQuantity() - taken <= 0) {
-                    ticketItems.remove(i);
-                } else {
-                    ticketItem.setQuantity(ticketItem.getQuantity() - taken);
-                }
-                ticket.setTotalPrice(Money.round(ticket.getTotalPrice() - taken * ticketItem.getPrice()));
-                return taken;
-            }
-        }
-        return 0;
-    }
-
-    // Saves a changed ticket; a ticket with nothing left on it is removed from the kitchen screen.
-    private static void writeTicket(Transaction transaction, DocumentReference ticketRef, Order ticket) {
-        if (ticket.getOrderedItems().isEmpty()) {
-            transaction.delete(ticketRef);
-        } else {
-            transaction.update(ticketRef,
-                    "orderedItems", ticket.getOrderedItems(),
-                    "totalPrice", Money.round(ticket.getTotalPrice()));
-        }
-    }
-
-    private static Order newTicket(int tableNr, List<OrderItem> items, String status, Date timestamp) {
-        Order kitchenOrder = new Order();
-        kitchenOrder.setTableNr(tableNr);
-        kitchenOrder.setOrderedItems(items);
-        kitchenOrder.setStatus(status);
-        kitchenOrder.setTimestamp(timestamp);
-        double total = 0.0;
-        for (OrderItem item : items) total += item.getQuantity() * item.getPrice();
-        kitchenOrder.setTotalPrice(Money.round(total));
-        return kitchenOrder;
-    }
-
     private void removeOrderItem(OrderItem orderItem) {
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Remove Item")
                 .setMessage("Are you sure you want to remove " + orderItem.getName() + " from the order?")
                 .setPositiveButton("Yes", (dialog, which) ->
-                        updateItemQuantityInOrderQueueAndTable(restaurantId, orderQueueId, orderItem, 0, true))
+                        updateItemQuantityInOrderQueueAndTable(orderItem, 0, true))
                 .setNegativeButton("No", null)
                 .show();
     }

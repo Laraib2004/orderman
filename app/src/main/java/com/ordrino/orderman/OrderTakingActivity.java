@@ -9,6 +9,7 @@ import android.text.TextWatcher;
 import android.view.Menu;
 import android.util.Log;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -22,6 +23,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.CollectionReference;
@@ -82,30 +85,37 @@ public class OrderTakingActivity extends BaseActivity
     private Map<String, PendingOrderItemData> pendingOrderItems = new HashMap<>();
     private Set<String> currentSelectedCategories = new HashSet<>();
 
-    // Internal Data Class
+    // One line waiting to be sent: a dish, optionally with a note for the kitchen
     private static class PendingOrderItemData {
-        String menuItemId;
+        final String menuItemId;
         int quantity;
-        double price;
-        String name;
-        String category;
-        String type;
+        final double price;
+        final String name;
+        final String category;
+        final String type;
+        final String station;
+        final String note; // null when none
 
-        public PendingOrderItemData(String menuItemId, int quantity, double price, String name, String category, String type) {
-            this.menuItemId = menuItemId;
-            this.quantity = quantity;
-            this.price = price;
-            this.name = name;
-            this.category = category;
-            this.type = type;
+        PendingOrderItemData(MenuItem item, String note) {
+            this.menuItemId = item.getId();
+            this.price = item.getPrice();
+            this.name = item.getName();
+            this.category = item.getCategory();
+            this.type = item.getType();
+            this.station = Station.of(item);
+            this.note = note;
         }
 
-        public String getMenuItemId() { return menuItemId; }
-        public int getQuantity() { return quantity; }
-        public double getPrice() { return price; }
-        public String getName() { return name; }
-        public String getCategory() { return category; }
-        public String getType() { return type; }
+        String key() {
+            return key(menuItemId, note);
+        }
+
+        static String key(String menuItemId, String note) {
+            return menuItemId + "|" + (note == null ? "" : note);
+        }
+
+        int getQuantity() { return quantity; }
+        double getPrice() { return price; }
     }
 
     @Override
@@ -352,44 +362,72 @@ public class OrderTakingActivity extends BaseActivity
 
     @Override
     public void onPlusClick(MenuItem menuItem, int position, int currentQuantity) {
-        int newQuantity = currentQuantity + 1;
-        updatePendingOrderItem(menuItem, newQuantity);
+        changePending(menuItem, null, +1);
     }
 
     @Override
     public void onMinusClick(MenuItem menuItem, int position, int currentQuantity) {
-        if (currentQuantity > 0) {
-            int newQuantity = currentQuantity - 1;
-            updatePendingOrderItem(menuItem, newQuantity);
+        if (pendingOrderItems.containsKey(PendingOrderItemData.key(menuItem.getId(), null))) {
+            changePending(menuItem, null, -1);
+            return;
         }
+        String lastNote = null;
+        for (PendingOrderItemData line : pendingOrderItems.values()) {
+            if (line.menuItemId.equals(menuItem.getId()) && line.note != null) lastNote = line.note;
+        }
+        if (lastNote != null) changePending(menuItem, lastNote, -1);
     }
 
-    private void updatePendingOrderItem(MenuItem menuItem, int quantity) {
-        // Get previous quantity for accurate total calculation
-        int oldQuantity = 0;
-        if (pendingOrderItems.containsKey(menuItem.getId())) {
-            oldQuantity = pendingOrderItems.get(menuItem.getId()).getQuantity();
+    @Override
+    public void onNoteClick(MenuItem menuItem) {
+        View form = getLayoutInflater().inflate(R.layout.dialog_item_note, null);
+        EditText noteField = form.findViewById(R.id.edit_item_note);
+        ChipGroup quickNotes = form.findViewById(R.id.chips_quick_notes);
+        for (int i = 0; i < quickNotes.getChildCount(); i++) {
+            View chip = quickNotes.getChildAt(i);
+            chip.setOnClickListener(v -> {
+                String current = noteField.getText().toString().trim();
+                String add = ((Chip) v).getText().toString();
+                noteField.setText(current.isEmpty() ? add : current + ", " + add);
+                noteField.setSelection(noteField.getText().length());
+            });
         }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.note_title, menuItem.getName()))
+                .setView(form)
+                .setPositiveButton(R.string.note_add, (d, w) -> {
+                    String note = noteField.getText().toString().trim();
+                    changePending(menuItem, note.isEmpty() ? null : note, +1);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
 
-        // Update Adapter UI
-        menuAdapter.updateItemQuantity(menuItem.getId(), quantity);
-
-        // Update Local State
-        if (quantity > 0) {
-            pendingOrderItems.put(menuItem.getId(), new PendingOrderItemData(
-                    menuItem.getId(),
-                    quantity,
-                    menuItem.getPrice(),
-                    menuItem.getName(),
-                    menuItem.getCategory(),
-                    menuItem.getType()
-            ));
-        } else {
-            pendingOrderItems.remove(menuItem.getId());
+    private void changePending(MenuItem menuItem, String note, int delta) {
+        String key = PendingOrderItemData.key(menuItem.getId(), note);
+        PendingOrderItemData line = pendingOrderItems.get(key);
+        if (line == null) {
+            if (delta <= 0) return;
+            line = new PendingOrderItemData(menuItem, note);
+            pendingOrderItems.put(key, line);
         }
+        line.quantity += delta;
+        if (line.quantity <= 0) pendingOrderItems.remove(key);
+        temporaryOrderTotal += delta * menuItem.getPrice();
 
-        // Update Total
-        temporaryOrderTotal += (quantity - oldQuantity) * menuItem.getPrice();
+        // The card shows all units of the dish and the notes added to it
+        int total = 0;
+        StringBuilder notes = new StringBuilder();
+        for (PendingOrderItemData l : pendingOrderItems.values()) {
+            if (!l.menuItemId.equals(menuItem.getId())) continue;
+            total += l.quantity;
+            if (l.note != null) {
+                if (notes.length() > 0) notes.append("\n");
+                notes.append(l.quantity).append(" × ").append(l.note);
+            }
+        }
+        menuAdapter.updateItemQuantity(menuItem.getId(), total);
+        menuAdapter.setNotes(menuItem.getId(), notes.toString());
         updateTableInfoDisplay();
     }
 
@@ -409,94 +447,56 @@ public class OrderTakingActivity extends BaseActivity
         }
 
         db.runTransaction(transaction -> {
-            // 1. Read Table
+            // --- READS ---
             DocumentSnapshot tableSnapshot = transaction.get(tableDocRef);
-            double currentConfirmedTableTotal = 0.0;
+            double tableTotal = 0.0;
             if (tableSnapshot.exists()) {
-                Table table = tableSnapshot.toObject(Table.class);
-                if (table != null) currentConfirmedTableTotal = table.getTotalPrice();
+                Double total = tableSnapshot.getDouble("totalPrice");
+                if (total != null) tableTotal = total;
+            }
+            Map<String, DocumentSnapshot> existingLines = new HashMap<>();
+            for (PendingOrderItemData line : pendingOrderItems.values()) {
+                String lineId = Tickets.billLineId(line.menuItemId, line.note);
+                existingLines.put(lineId, transaction.get(currentOrderSubcollectionRef.document(lineId)));
             }
 
-            // 2. Read Existing Items to merge quantities
-            Map<String, Integer> existingQuantitiesMap = new HashMap<>();
-            List<OrderItem> allOrderItemsList = new ArrayList<>();
-
-            for (String menuItemId : pendingOrderItems.keySet()) {
-                DocumentReference itemRef = currentOrderSubcollectionRef.document(menuItemId);
-                DocumentSnapshot itemSnap = transaction.get(itemRef);
-                if (itemSnap.exists()) {
-                    OrderItem existingItem = itemSnap.toObject(OrderItem.class);
-                    if (existingItem != null) existingQuantitiesMap.put(menuItemId, existingItem.getQuantity());
+            // --- WRITES ---
+            Map<String, List<OrderItem>> ticketsByStation = new HashMap<>();
+            for (PendingOrderItemData line : pendingOrderItems.values()) {
+                String lineId = Tickets.billLineId(line.menuItemId, line.note);
+                DocumentSnapshot existing = existingLines.get(lineId);
+                int alreadyOnBill = 0;
+                if (existing != null && existing.exists()) {
+                    Long quantity = existing.getLong("quantity");
+                    if (quantity != null) alreadyOnBill = quantity.intValue();
                 }
+                tableTotal += line.quantity * line.price;
+
+                OrderItem billLine = new OrderItem(line.menuItemId, line.name, line.price,
+                        alreadyOnBill + line.quantity, line.category, line.type, "Preparing");
+                billLine.setNote(line.note);
+                billLine.setStation(line.station);
+                transaction.set(currentOrderSubcollectionRef.document(lineId), billLine);
+
+                // Only the new units go to the station
+                OrderItem ticketLine = new OrderItem(line.menuItemId, line.name, line.price,
+                        line.quantity, line.category, line.type, "New");
+                ticketLine.setNote(line.note);
+                ticketLine.setStation(line.station);
+                ticketsByStation.computeIfAbsent(line.station, k -> new ArrayList<>()).add(ticketLine);
             }
 
-            // 3. Write Updates
-            for (Map.Entry<String, PendingOrderItemData> entry : pendingOrderItems.entrySet()) {
-                String menuItemId = entry.getKey();
-                PendingOrderItemData itemData = entry.getValue();
-                int quantityToAdd = itemData.getQuantity();
-
-                DocumentReference itemRef = currentOrderSubcollectionRef.document(menuItemId);
-                int existingQty = existingQuantitiesMap.getOrDefault(menuItemId, 0);
-                int newTotalQty = existingQty + quantityToAdd;
-
-                // Update Price
-                double itemPrice = itemData.getPrice();
-                currentConfirmedTableTotal += (quantityToAdd * itemPrice);
-
-                if (newTotalQty > 0) {
-                    OrderItem updatedItem = new OrderItem(
-                            itemData.getMenuItemId(),
-                            itemData.getName(),
-                            itemData.getPrice(),
-                            newTotalQty,
-                            itemData.getCategory(),
-                            itemData.getType(),
-                            "Preparing"
-                    );
-                    transaction.set(itemRef, updatedItem);
-
-                    // Add THIS BATCH to the preparer queue (kitchen)
-                    // Note: We create a specific OrderItem for the kitchen that only shows the NEW quantity
-                    OrderItem kitchenItem = new OrderItem(
-                            itemData.getMenuItemId(),
-                            itemData.getName(),
-                            itemData.getPrice(),
-                            quantityToAdd, // Only send new items to kitchen
-                            itemData.getCategory(),
-                            itemData.getType(),
-                            "New"
-                    );
-                    allOrderItemsList.add(kitchenItem);
-                } else {
-                    transaction.delete(itemRef);
-                }
-            }
-
-            // 4. Create Kitchen Ticket (Order Queue)
-            double newQueueTotal = 0.0;
-            for (OrderItem item : allOrderItemsList) newQueueTotal += (item.getQuantity() * item.getPrice());
-
-            Order kitchenOrder = new Order();
-            kitchenOrder.setTableNr(tableNumber);
-            kitchenOrder.setOrderedItems(allOrderItemsList);
-            kitchenOrder.setStatus("New");
-            kitchenOrder.setTimestamp(new Date());
-            kitchenOrder.setTotalPrice(Money.round(newQueueTotal));
-
-            DocumentReference newOrderQueueRef = db.collection("restaurants")
-                    .document(restaurantId)
-                    .collection("orderQueue")
-                    .document();
-            transaction.set(newOrderQueueRef, kitchenOrder);
-
-            // 5. Update Table Status
             Map<String, Object> tableUpdates = new HashMap<>();
+            CollectionReference queue = db.collection("restaurants").document(restaurantId).collection("orderQueue");
+            Date now = new Date();
+            for (Map.Entry<String, List<OrderItem>> ticket : ticketsByStation.entrySet()) {
+                DocumentReference ticketRef = queue.document();
+                transaction.set(ticketRef, Tickets.newTicket(tableNumber, ticket.getKey(), ticket.getValue(), "New", now));
+                tableUpdates.put(Tickets.activeField(ticket.getKey()), ticketRef.getId());
+            }
             tableUpdates.put("status", "Occupied");
-            tableUpdates.put("totalPrice", Money.round(currentConfirmedTableTotal));
-            tableUpdates.put("activeOrderQueueId", newOrderQueueRef.getId());
+            tableUpdates.put("totalPrice", Money.round(tableTotal));
             transaction.update(tableDocRef, tableUpdates);
-
             return null;
 
         }).addOnSuccessListener(aVoid -> {
@@ -507,6 +507,7 @@ public class OrderTakingActivity extends BaseActivity
             Map<String, Integer> selectedItems = menuAdapter.getSelectedItemsWithQuantities();
             for (String key : selectedItems.keySet()) {
                 menuAdapter.updateItemQuantity(key, 0);
+                menuAdapter.setNotes(key, "");
             }
 
             // The table listener may already have delivered the new total while the items were

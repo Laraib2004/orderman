@@ -14,6 +14,7 @@ public class Order {
     private String status; // e.g., "New", "Preparing", "Ready"
     private @ServerTimestamp Date timestamp;
     private double totalPrice;
+    private String station; // kitchen / bar / pizzeria; null on tickets from older app versions
 
     public Order() {
         // Required public no-argument constructor for Firestore deserialization
@@ -68,6 +69,13 @@ public class Order {
         this.totalPrice = totalPrice;
     }
 
+    public String getStation() {
+        return station;
+    }
+    public void setStation(String station) {
+        this.station = station;
+    }
+    @com.google.firebase.firestore.Exclude
     public DocumentReference getDocumentReference() {
         return documentReference;
     }

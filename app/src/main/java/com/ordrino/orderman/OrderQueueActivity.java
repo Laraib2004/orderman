@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Menu;
+import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -13,6 +14,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -39,6 +42,9 @@ public class OrderQueueActivity extends BaseActivity {
     private String restaurantId;
     private TextView emptyView;
     private static final int MENU_SERVED = 1;
+    // Only tickets of this station are shown; null = every station
+    private String stationFilter;
+    private List<Order> allOpenTickets = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,7 +54,14 @@ public class OrderQueueActivity extends BaseActivity {
         recyclerViewOrderQueue = findViewById(R.id.recycler_view_order_queue);
         emptyView = findViewById(R.id.text_queue_empty);
         String role = getIntent().getStringExtra(HomeActivity.EXTRA_ROLE);
-        setTitle("barkeeper_preparer".equals(role) ? R.string.tile_bar : R.string.tile_kitchen);
+        stationFilter = Station.ofRole(role);
+        if (stationFilter != null) {
+            setTitle(Station.BAR.equals(stationFilter) ? R.string.tile_bar
+                    : Station.PIZZERIA.equals(stationFilter) ? R.string.tile_pizzeria : R.string.tile_kitchen);
+        } else {
+            setTitle(R.string.title_queue);
+            setUpStationChips();
+        }
 
         if (getIntent().hasExtra(EXTRA_RESTAURANT_ID)) {
             restaurantId = getIntent().getStringExtra(EXTRA_RESTAURANT_ID);
@@ -127,10 +140,40 @@ public class OrderQueueActivity extends BaseActivity {
                 });
                 // --- END NEW CODE ---
 
-                adapter.updateData(newOrders);
-                showEmptyState(recyclerViewOrderQueue, emptyView, newOrders.isEmpty());
+                allOpenTickets = newOrders;
+                showTickets();
             }
         });
+    }
+
+    private void showTickets() {
+        List<Order> shown = new ArrayList<>();
+        for (Order ticket : allOpenTickets) {
+            // Tickets from older app versions have no station: everybody sees those
+            if (stationFilter == null || ticket.getStation() == null || stationFilter.equals(ticket.getStation())) {
+                shown.add(ticket);
+            }
+        }
+        adapter.updateData(shown);
+        showEmptyState(recyclerViewOrderQueue, emptyView, shown.isEmpty());
+    }
+
+    private void setUpStationChips() {
+        findViewById(R.id.scroll_station_filter).setVisibility(View.VISIBLE);
+        ChipGroup chips = findViewById(R.id.chips_station);
+        String[] stations = {null, Station.KITCHEN, Station.BAR, Station.PIZZERIA};
+        for (String station : stations) {
+            Chip chip = new Chip(this, null, com.google.android.material.R.attr.chipStyle);
+            chip.setText(station == null ? getString(R.string.station_all) : getString(Station.label(station)));
+            chip.setTextSize(18);
+            chip.setCheckable(true);
+            chip.setChecked(station == null);
+            chip.setOnClickListener(v -> {
+                stationFilter = station;
+                showTickets();
+            });
+            chips.addView(chip);
+        }
     }
 
     private int getStatusPriority(String status) {

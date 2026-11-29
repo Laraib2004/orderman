@@ -63,9 +63,12 @@ public class HomeActivity extends AppCompatActivity {
             addTile(R.drawable.ic_tables, R.string.tile_tables, R.string.tile_tables_subtitle,
                     () -> openTables(TableManagementActivity.MODE_ORDERS));
         }
+        // Preparers see their own station; managers and waiters see all of them
         addTile(R.drawable.ic_kitchen,
-                "barkeeper_preparer".equals(role) ? R.string.tile_bar : R.string.tile_kitchen,
-                R.string.tile_queue_subtitle,
+                takesOrders ? R.string.tile_all_stations
+                        : "barkeeper_preparer".equals(role) ? R.string.tile_bar
+                        : "pizzeria_preparer".equals(role) ? R.string.tile_pizzeria : R.string.tile_kitchen,
+                takesOrders ? R.string.tile_all_stations_subtitle : R.string.tile_queue_subtitle,
                 () -> open(OrderQueueActivity.class));
         if (isAdmin) {
             addTile(R.drawable.ic_restaurant_menu, R.string.tile_menu, R.string.tile_menu_subtitle,
@@ -108,6 +111,7 @@ public class HomeActivity extends AppCompatActivity {
             case "admin": return getString(R.string.role_admin);
             case "waiter": return getString(R.string.role_waiter);
             case "barkeeper_preparer": return getString(R.string.role_bar);
+            case "pizzeria_preparer": return getString(R.string.role_pizzeria);
             default: return getString(R.string.role_kitchen);
         }
     }

@@ -50,6 +50,18 @@
                 tools:text="18.00" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/text_view_order_item_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/warning"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:text="Note: lactose intolerant"
+            tools:visibility="visible" />
+
         <!-- Change the order -->
         <LinearLayout
             android:layout_width="match_parent"

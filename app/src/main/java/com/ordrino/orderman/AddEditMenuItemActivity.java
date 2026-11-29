@@ -105,10 +105,12 @@ public class AddEditMenuItemActivity extends BaseActivity {
         categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerCategory.setAdapter(categoryAdapter);
 
-        ArrayAdapter<CharSequence> typeAdapter = ArrayAdapter.createFromResource(this,
-                R.array.type_item, android.R.layout.simple_spinner_item);
-        typeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinnerType.setAdapter(typeAdapter);
+        // Where the dish is prepared: its orders go to that station's screen
+        String[] stationLabels = new String[Station.ALL.length];
+        for (int i = 0; i < Station.ALL.length; i++) stationLabels[i] = getString(Station.label(Station.ALL[i]));
+        ArrayAdapter<String> stationAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, stationLabels);
+        stationAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerType.setAdapter(stationAdapter);
 
         ArrayAdapter<VatRate> vatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, VatRate.ALL);
         vatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -126,7 +128,7 @@ public class AddEditMenuItemActivity extends BaseActivity {
             editTextDescription.setText(currentMenuItem.getDescription());
             editTextPrice.setText(String.format(Locale.ITALY, "%.2f", currentMenuItem.getPrice()));
             spinnerCategory.setSelection(Math.max(0, categoryAdapter.getPosition(currentMenuItem.getCategory())));
-            spinnerType.setSelection(Math.max(0, typeAdapter.getPosition(currentMenuItem.getType())));
+            spinnerType.setSelection(Math.max(0, java.util.Arrays.asList(Station.ALL).indexOf(Station.of(currentMenuItem))));
             switchAvailable.setChecked(currentMenuItem.isAvailable());
             if (currentMenuItem.getVatRate() != null) {
                 spinnerVatRate.setSelection(VatRate.indexOf(currentMenuItem.getVatRate()));
@@ -203,7 +205,10 @@ public class AddEditMenuItemActivity extends BaseActivity {
         item.setDescription(editTextDescription.getText().toString().trim());
         item.setPrice(price);
         item.setCategory(spinnerCategory.getSelectedItem().toString());
-        item.setType(spinnerType.getSelectedItem().toString());
+        String station = Station.ALL[spinnerType.getSelectedItemPosition()];
+        item.setStation(station);
+        // Older app versions still look at the type
+        item.setType(Station.BAR.equals(station) ? "Drink" : "Food");
         item.setAvailable(switchAvailable.isChecked());
         item.setVatRate(((VatRate) spinnerVatRate.getSelectedItem()).code);
         if (usesStripeTax) item.setTaxCode(((StripeTaxCode) spinnerTaxCode.getSelectedItem()).code);

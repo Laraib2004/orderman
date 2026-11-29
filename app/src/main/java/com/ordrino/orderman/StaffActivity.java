@@ -104,6 +104,7 @@ public class StaffActivity extends BaseActivity {
             case "admin": return getString(R.string.role_admin);
             case "waiter": return getString(R.string.role_waiter);
             case "barkeeper_preparer": return getString(R.string.role_bar);
+            case "pizzeria_preparer": return getString(R.string.role_pizzeria);
             default: return getString(R.string.role_kitchen);
         }
     }
@@ -131,7 +132,8 @@ public class StaffActivity extends BaseActivity {
             if (p.length() < 8) { password.setError("At least 8 characters"); return; }
 
             String roleValue = role.getCheckedRadioButtonId() == R.id.radio_role_kitchen ? "kitchen_preparer"
-                    : role.getCheckedRadioButtonId() == R.id.radio_role_bar ? "barkeeper_preparer" : "waiter";
+                    : role.getCheckedRadioButtonId() == R.id.radio_role_bar ? "barkeeper_preparer"
+                    : role.getCheckedRadioButtonId() == R.id.radio_role_pizzeria ? "pizzeria_preparer" : "waiter";
             JSONObject body = new JSONObject();
             try {
                 body.put("name", n).put("email", e).put("password", p).put("role", roleValue);
