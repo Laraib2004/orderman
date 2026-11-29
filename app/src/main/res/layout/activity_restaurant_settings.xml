@@ -46,6 +46,22 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:hint="@string/settings_postal_code">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/edit_settings_postal_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:maxLength="5"
+                android:minHeight="64dp"
+                android:textSize="20sp" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:hint="@string/settings_city">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -116,6 +132,46 @@
             android:layout_marginTop="24dp"
             android:text="@string/save"
             app:icon="@drawable/ic_check" />
+
+        <!-- Card payments: the restaurant connects its own Stripe account (Stripe Connect) -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            app:cardCornerRadius="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/card_payments_title"
+                    android:textAppearance="@style/Ordrino.Text.Heading" />
+
+                <TextView
+                    android:id="@+id/text_card_payments_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/card_payments_checking"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_card_payments"
+                    style="@style/Ordrino.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/card_payments_set_up"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_card" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:layout_width="match_parent"

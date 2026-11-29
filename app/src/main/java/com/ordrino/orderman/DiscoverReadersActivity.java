@@ -210,53 +210,26 @@ public class DiscoverReadersActivity extends BaseActivity {
 
                     Reader reader = readers.get(0); // Already discovered
                     Log.d(TAG, reader.toString());
-                    String connectLocationId = null;
-
-                    CustomTapToPayReaderListener tapToPayReaderListener = new CustomTapToPayReaderListener();
-
-
                     if (reader.getLocation() != null) {
-                        connectLocationId = reader.getLocation().getId();
+                        connectReader(reader, reader.getLocation().getId());
+                        return;
                     }
-
-
-                    Terminal.getInstance().connectReader(reader,
-                            new ConnectionConfiguration.TapToPayConnectionConfiguration(
-                                    connectLocationId,
-                                    true,
-                                    tapToPayReaderListener
-                            ),
-                            new ReaderCallback() {
+                    // Tap to Pay readers have no location of their own: use the restaurant's,
+                    // which lives in the restaurant's own (connected) Stripe account
+                    new CustomConnectionTokenProvider(restaurantId, backendUrl).fetchTerminalLocation(
+                            new CustomConnectionTokenProvider.TextCallback() {
                                 @Override
-                                public void onSuccess(@NonNull Reader reader) {
-                                    Log.d(TAG, "Connected to reader: " + reader.getSerialNumber());
-                                    discoverCancelable = null;
-
-                                    runOnUiThread(() -> {
-                                        Intent paymentIntent = new Intent(DiscoverReadersActivity.this, PaymentActivity.class);
-                                        paymentIntent.putExtra(EXTRA_TABLE_TOTAL_PRICE, currentTableTotalPrice);
-                                        paymentIntent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
-                                        paymentIntent.putExtra(EXTRA_TABLE_ID, tableId);
-                                        paymentIntent.putExtra(EXTRA_TABLE_NUMBER, tableNumber);
-                                        paymentIntent.putExtra(EXTRA_SELECTED_ITEMS, selectedItemsList);
-                                        paymentIntent.putExtra(EXTRA_TIP_AMOUNT, tip);
-                                        paymentIntent.putExtra(EXTRA_SUBTOTAL_AMOUNT, subTotal);
-                                        paymentIntent.putExtra(EXTRA_BACKEND_URL, backendUrl);
-                                        launcher.launch(paymentIntent);
-                                    });
+                                public void onSuccess(String locationId) {
+                                    connectReader(reader, locationId);
                                 }
 
                                 @Override
-                                public void onFailure(TerminalException e) {
-                                    // Placeholder for handling exception
-                                    Log.e(TAG, "Failed to connect to reader", e);
-                                    runOnUiThread(() -> {
-                                        Toast.makeText(DiscoverReadersActivity.this, "Failed to connect to reader.", Toast.LENGTH_LONG).show();
-                                        finish();
-                                    });
+                                public void onFailure(Exception e) {
+                                    Toast.makeText(DiscoverReadersActivity.this,
+                                            "Card payments are not ready: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                    finish();
                                 }
-                            }
-                    );
+                            });
                 },
                 new Callback() {
                     @Override
@@ -277,6 +250,45 @@ public class DiscoverReadersActivity extends BaseActivity {
                     }
                 }
 
+        );
+    }
+
+    private void connectReader(Reader reader, String locationId) {
+        Terminal.getInstance().connectReader(reader,
+                new ConnectionConfiguration.TapToPayConnectionConfiguration(
+                        locationId,
+                        true,
+                        new CustomTapToPayReaderListener()
+                ),
+                new ReaderCallback() {
+                    @Override
+                    public void onSuccess(@NonNull Reader reader) {
+                        Log.d(TAG, "Connected to reader: " + reader.getSerialNumber());
+                        discoverCancelable = null;
+
+                        runOnUiThread(() -> {
+                            Intent paymentIntent = new Intent(DiscoverReadersActivity.this, PaymentActivity.class);
+                            paymentIntent.putExtra(EXTRA_TABLE_TOTAL_PRICE, currentTableTotalPrice);
+                            paymentIntent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
+                            paymentIntent.putExtra(EXTRA_TABLE_ID, tableId);
+                            paymentIntent.putExtra(EXTRA_TABLE_NUMBER, tableNumber);
+                            paymentIntent.putExtra(EXTRA_SELECTED_ITEMS, selectedItemsList);
+                            paymentIntent.putExtra(EXTRA_TIP_AMOUNT, tip);
+                            paymentIntent.putExtra(EXTRA_SUBTOTAL_AMOUNT, subTotal);
+                            paymentIntent.putExtra(EXTRA_BACKEND_URL, backendUrl);
+                            launcher.launch(paymentIntent);
+                        });
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull TerminalException e) {
+                        Log.e(TAG, "Failed to connect to reader", e);
+                        runOnUiThread(() -> {
+                            Toast.makeText(DiscoverReadersActivity.this, "Could not start the card reader: " + e.getErrorMessage(), Toast.LENGTH_LONG).show();
+                            finish();
+                        });
+                    }
+                }
         );
     }
 

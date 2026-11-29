@@ -83,6 +83,10 @@
             android:exported="false"
             android:label="@string/title_settings" />
         <activity
+            android:name=".StaffActivity"
+            android:exported="false"
+            android:label="@string/title_staff" />
+        <activity
             android:name=".HomeActivity"
             android:exported="false"
             android:theme="@style/Theme.OrderManApp.NoTitle" />

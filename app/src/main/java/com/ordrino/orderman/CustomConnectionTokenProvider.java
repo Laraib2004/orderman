@@ -73,18 +73,23 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
 
     // Must run on a background thread: waits for Firebase to hand out the login token.
     private HttpURLConnection openPost(String path) throws Exception {
+        HttpURLConnection conn = open(path, "POST");
+        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setDoOutput(true);
+        return conn;
+    }
+
+    private HttpURLConnection open(String path, String method) throws Exception {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
         if (user == null) throw new Exception("You are signed out. Please sign in again.");
         // The backend checks this token and only acts for the user's own restaurant
         String idToken = Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).getToken();
 
         HttpURLConnection conn = (HttpURLConnection) new URL(backendUrl + path).openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setRequestMethod(method);
         conn.setRequestProperty("Authorization", "Bearer " + idToken);
         conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
         conn.setReadTimeout(READ_TIMEOUT_MS);
-        conn.setDoOutput(true);
         return conn;
     }
 
@@ -375,7 +380,82 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
         });
     }
 
+    /** The Stripe Terminal location of this restaurant, which Tap to Pay connects to. */
+    public void fetchTerminalLocation(TextCallback callback) {
+        executor.execute(() -> {
+            try {
+                HttpURLConnection conn = openPost("/terminal_location");
+                writeBody(conn, new JSONObject());
+                String locationId = readJson(conn).getString("location_id");
+                mainHandler.post(() -> callback.onSuccess(locationId));
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onFailure(e));
+            }
+        });
+    }
+
+    /** Stripe-hosted page where the manager connects the restaurant's Stripe account. */
+    public void startCardPaymentSetup(TextCallback callback) {
+        executor.execute(() -> {
+            try {
+                HttpURLConnection conn = openPost("/connect/onboarding");
+                writeBody(conn, new JSONObject());
+                String url = readJson(conn).getString("url");
+                mainHandler.post(() -> callback.onSuccess(url));
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onFailure(e));
+            }
+        });
+    }
+
+    /** Whether card payments are ready: "ready", "unfinished" or "not_set_up". */
+    public void fetchCardPaymentStatus(TextCallback callback) {
+        executor.execute(() -> {
+            try {
+                JSONObject status = readJson(open("/connect/status", "GET"));
+                String result = status.optBoolean("charges_enabled") ? "ready"
+                        : status.optBoolean("connected") ? "unfinished" : "not_set_up";
+                mainHandler.post(() -> callback.onSuccess(result));
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onFailure(e));
+            }
+        });
+    }
+
+    /**
+     * Any JSON call to the backend (e.g. staff management). body may be null for GET/DELETE.
+     * The callback runs on the main thread.
+     */
+    public void request(String method, String path, JSONObject body, JsonCallback callback) {
+        executor.execute(() -> {
+            try {
+                HttpURLConnection conn;
+                if (body != null) {
+                    conn = openPost(path);
+                    conn.setRequestMethod(method);
+                    writeBody(conn, body);
+                } else {
+                    conn = open(path, method);
+                }
+                JSONObject response = readJson(conn);
+                mainHandler.post(() -> callback.onSuccess(response));
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onFailure(e));
+            }
+        });
+    }
+
     // 🔹 Callback Interfaces
+    public interface JsonCallback {
+        void onSuccess(JSONObject response);
+        void onFailure(Exception e);
+    }
+
+    public interface TextCallback {
+        void onSuccess(String value);
+        void onFailure(Exception e);
+    }
+
     public interface CreateIntentCallback {
         void onSuccess(String clientSecret);
         void onFailure(Exception e);

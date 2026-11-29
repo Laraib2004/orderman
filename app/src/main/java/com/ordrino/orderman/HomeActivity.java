@@ -72,6 +72,8 @@ public class HomeActivity extends AppCompatActivity {
                     () -> open(MenuManagementActivity.class));
             addTile(R.drawable.ic_edit, R.string.tile_edit_tables, R.string.tile_edit_tables_subtitle,
                     () -> openTables(TableManagementActivity.MODE_SETUP));
+            addTile(R.drawable.ic_staff, R.string.tile_staff, R.string.tile_staff_subtitle,
+                    () -> open(StaffActivity.class));
             addTile(R.drawable.ic_settings, R.string.tile_settings, R.string.tile_settings_subtitle,
                     () -> open(RestaurantSettingsActivity.class));
         }

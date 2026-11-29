@@ -1,6 +1,10 @@
 package com.ordrino.orderman;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
+import android.widget.TextView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -21,7 +25,9 @@ import java.util.Map;
 public class RestaurantSettingsActivity extends BaseActivity {
 
     private DocumentReference restaurantRef;
-    private EditText name, address, city, province, vatNumber;
+    private EditText name, address, postalCode, city, province, vatNumber;
+    private String backendUrl;
+    private String restaurantId;
     private Spinner defaultVat;
     private Button save;
 
@@ -31,7 +37,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         setContentView(R.layout.activity_restaurant_settings);
         setTitle(R.string.title_settings);
 
-        String restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
+        restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
         if (restaurantId == null) {
             finish();
             return;
@@ -40,6 +46,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
 
         name = findViewById(R.id.edit_settings_name);
         address = findViewById(R.id.edit_settings_address);
+        postalCode = findViewById(R.id.edit_settings_postal_code);
         city = findViewById(R.id.edit_settings_city);
         province = findViewById(R.id.edit_settings_province);
         vatNumber = findViewById(R.id.edit_settings_vat_number);
@@ -55,16 +62,75 @@ public class RestaurantSettingsActivity extends BaseActivity {
                 .addOnSuccessListener(this::show)
                 .addOnFailureListener(e -> Toast.makeText(this, "Could not load: " + e.getMessage(), Toast.LENGTH_LONG).show());
         save.setOnClickListener(v -> saveSettings());
+        findViewById(R.id.button_card_payments).setOnClickListener(v -> openCardPaymentSetup());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Coming back from the Stripe page: show the new state
+        if (backendUrl != null) loadCardPaymentStatus();
+    }
+
+    private void loadCardPaymentStatus() {
+        TextView status = findViewById(R.id.text_card_payments_status);
+        Button button = findViewById(R.id.button_card_payments);
+        new CustomConnectionTokenProvider(restaurantId, backendUrl).fetchCardPaymentStatus(
+                new CustomConnectionTokenProvider.TextCallback() {
+                    @Override
+                    public void onSuccess(String value) {
+                        button.setVisibility(View.VISIBLE);
+                        if ("ready".equals(value)) {
+                            status.setText(R.string.card_payments_ready);
+                            button.setText(R.string.card_payments_manage);
+                        } else if ("unfinished".equals(value)) {
+                            status.setText(R.string.card_payments_unfinished);
+                            button.setText(R.string.card_payments_continue);
+                        } else {
+                            status.setText(R.string.card_payments_not_set_up);
+                            button.setText(R.string.card_payments_set_up);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        status.setText(getString(R.string.card_payments_unknown, e.getMessage()));
+                        button.setVisibility(View.GONE);
+                    }
+                });
+    }
+
+    // Opens Stripe's own page in the browser; Ordrino never sees bank details
+    private void openCardPaymentSetup() {
+        Button button = findViewById(R.id.button_card_payments);
+        button.setEnabled(false);
+        new CustomConnectionTokenProvider(restaurantId, backendUrl).startCardPaymentSetup(
+                new CustomConnectionTokenProvider.TextCallback() {
+                    @Override
+                    public void onSuccess(String url) {
+                        button.setEnabled(true);
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        button.setEnabled(true);
+                        Toast.makeText(RestaurantSettingsActivity.this, e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 
     private void show(DocumentSnapshot doc) {
         name.setText(doc.getString("name"));
         address.setText(doc.getString("address"));
+        postalCode.setText(doc.getString("postal_code"));
         city.setText(doc.getString("city"));
         province.setText(doc.getString("province"));
         vatNumber.setText(doc.getString("vat_number"));
         defaultVat.setSelection(VatRate.indexOf(doc.getString("default_vat_rate")));
         save.setEnabled(true);
+        backendUrl = doc.getString("api_domain");
+        loadCardPaymentStatus();
     }
 
     private void saveSettings() {
@@ -76,6 +142,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         Map<String, Object> updates = new HashMap<>();
         updates.put("name", text(name));
         updates.put("address", text(address));
+        updates.put("postal_code", text(postalCode));
         updates.put("city", text(city));
         updates.put("province", text(province).toUpperCase());
         updates.put("vat_number", text(vatNumber).toUpperCase().replace(" ", ""));

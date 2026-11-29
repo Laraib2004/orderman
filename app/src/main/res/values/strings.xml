@@ -105,7 +105,35 @@
     <string name="settings_vat_number">VAT number (Partita IVA)</string>
     <string name="settings_default_vat">Default VAT for dishes without their own rate</string>
     <string name="settings_saved">Saved.</string>
-    <string name="settings_receipts_note">Card payments and fiscal receipts are connected by Ordrino support. Contact us to change them.</string>
+    <string name="settings_postal_code">Postcode (CAP)</string>
+    <string name="settings_receipts_note">Fiscal receipts (A-Cube) are connected by Ordrino support. Contact us to change them.</string>
+    <string name="card_payments_title">Card payments</string>
+    <string name="card_payments_checking">Checking…</string>
+    <string name="card_payments_ready">Ready. Card payments go straight to your own Stripe account.</string>
+    <string name="card_payments_unfinished">Started, but Stripe still needs some details from you.</string>
+    <string name="card_payments_not_set_up">Not set up yet. Connect your restaurant\'s Stripe account to take card payments (about 10 minutes, you need your ID and IBAN).</string>
+    <string name="card_payments_set_up">Set up card payments</string>
+    <string name="card_payments_continue">Continue setup</string>
+    <string name="card_payments_manage">Open Stripe details</string>
+    <string name="card_payments_unknown">Could not check card payments: %1$s</string>
+
+    <!-- Staff -->
+    <string name="title_staff">Staff</string>
+    <string name="tile_staff">Staff</string>
+    <string name="tile_staff_subtitle">Add or remove waiters, kitchen and bar</string>
+    <string name="staff_hint">Everyone signs in with their own email and password. Removed people can no longer sign in.</string>
+    <string name="staff_add">Add staff member</string>
+    <string name="staff_name">Name</string>
+    <string name="staff_password">Password for the first sign-in (8+ characters)</string>
+    <string name="staff_role">Works as</string>
+    <string name="staff_remove">Remove</string>
+    <string name="staff_remove_title">Remove %1$s?</string>
+    <string name="staff_remove_message">They can no longer sign in to Ordrino. Their past orders stay.</string>
+    <string name="staff_added">%1$s was added</string>
+    <string name="staff_added_message">Give them these details to sign in:
+
+Email: %1$s
+Password: %2$s</string>
 
     <!-- Misc -->
     <string name="sub_total_placeholder">Total</string>

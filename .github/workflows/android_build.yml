@@ -48,6 +48,12 @@ jobs:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release
+    # One release at a time, so version codes reach the phones in order
+    concurrency:
+      group: android-release
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -77,11 +83,12 @@ jobs:
         run: ./gradlew assembleRelease
 
       - name: Checksum for the in-app updater
+        id: apk
         run: |
           cd app/build/outputs/apk/release
           mv app-release.apk "ordrino-${{ github.run_number }}.apk"
           sha256sum "ordrino-${{ github.run_number }}.apk" | tee "ordrino-${{ github.run_number }}.apk.sha256"
-          echo "Set config/app_update: version_code=${{ github.run_number }}, apk_sha256=$(cut -d' ' -f1 ordrino-*.sha256)" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$(cut -d' ' -f1 ordrino-*.sha256)" >> "$GITHUB_OUTPUT"
 
       - name: Remove keystore
         if: always()
@@ -95,3 +102,30 @@ jobs:
             app/build/outputs/apk/release/ordrino-*.apk
             app/build/outputs/apk/release/ordrino-*.apk.sha256
           compression-level: 0
+
+      # Delivery: the APK is published as a GitHub Release (public download URL) ...
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Ordrino ${{ github.run_number }}
+          body: "Version code ${{ github.run_number }} from ${{ github.sha }}. SHA-256: ${{ steps.apk.outputs.sha256 }}"
+          files: |
+            app/build/outputs/apk/release/ordrino-${{ github.run_number }}.apk
+            app/build/outputs/apk/release/ordrino-${{ github.run_number }}.apk.sha256
+
+      # ... and every installed app is told about it through config/app_update.
+      # Needs the FIREBASE_SERVICE_ACCOUNT secret; without it the release is only published.
+      - name: Offer the update to all phones
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VERSION_CODE: ${{ github.run_number }}
+          APK_URL: https://github.com/${{ github.repository }}/releases/download/v${{ github.run_number }}/ordrino-${{ github.run_number }}.apk
+          APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT secret not set: published the release but did not notify the phones." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm install --no-save --prefix "$RUNNER_TEMP/publish" firebase-admin@13 > /dev/null
+          NODE_PATH="$RUNNER_TEMP/publish/node_modules" node .github/scripts/publish-update.js | tee -a "$GITHUB_STEP_SUMMARY"
