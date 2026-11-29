@@ -1,6 +1,7 @@
 package com.ordrino.orderman;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 
 import android.os.Bundle;
@@ -20,7 +21,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import java.util.HashMap;
 import java.util.Map;
 
-public class AddEditTableActivity extends AppCompatActivity {
+public class AddEditTableActivity extends BaseActivity {
 
     private static final String TAG = "AddEditTableActivity";
 
@@ -76,7 +77,7 @@ public class AddEditTableActivity extends AppCompatActivity {
         if (getIntent().hasExtra("tableId")) {
             tableId = getIntent().getStringExtra("tableId");
             Log.d(TAG, "Received tableId for editing: " + tableId);
-            setTitle("Edit Table");
+            setTitle(R.string.title_edit_table);
 
             Table currentTable = (Table) getIntent().getSerializableExtra("table");
             if (currentTable != null) {
@@ -94,7 +95,7 @@ public class AddEditTableActivity extends AppCompatActivity {
                 Toast.makeText(this, "Error loading table details. Please try again.", Toast.LENGTH_LONG).show();
             }
         } else {
-            setTitle("Add Table");
+            setTitle(R.string.title_add_table);
             tableId = null;
             Log.d(TAG, "No tableId received. Assuming Add Table mode.");
         }
@@ -194,7 +195,7 @@ public class AddEditTableActivity extends AppCompatActivity {
     }
 
     private void confirmDeleteTable() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Delete Table")
                 .setMessage("Delete this table? This cannot be undone.")
                 .setPositiveButton("Delete", (dialog, which) -> deleteTable())

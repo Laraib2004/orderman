@@ -1,164 +1,109 @@
 package com.ordrino.orderman;
 
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
-
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
-import android.util.Log;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 
-// ... (imports)
-// In TableManagementActivity.java
+/**
+ * The tables of the restaurant as a grid of large cards.
+ *
+ * MODE_ORDERS (waiters and managers): tapping a table opens its order.
+ * MODE_SETUP (managers only): tapping a table edits it, and "Add table" creates one.
+ */
+public class TableManagementActivity extends BaseActivity {
 
-// ... (existing imports)
+    public static final String EXTRA_MODE = "EXTRA_MODE";
+    public static final String MODE_ORDERS = "orders";
+    public static final String MODE_SETUP = "setup";
 
-public class TableManagementActivity extends AppCompatActivity {
-
-    private static final String TAG = "TableManagementActivity"; // Add TAG for logging
-
-    private FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private TableAdapter adapter;
-    private CollectionReference tablesRef;
     private String restaurantId;
-    private RecyclerView recyclerView;
-    // Waiters share this screen to take orders but must not add or edit tables
-    public static final String EXTRA_CAN_EDIT_TABLES = "EXTRA_CAN_EDIT_TABLES";
-    private boolean canEditTables;
+    private boolean setupMode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_table_management);
 
-        Log.d(TAG, "onCreate: TableManagementActivity started.");
-
-        if (getIntent().hasExtra(LoginActivity.EXTRA_RESTAURANT_ID)) {
-            restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
-            tablesRef = db.collection("restaurants").document(restaurantId).collection("tables");
-            Log.d(TAG, "Tables collection ref: " + tablesRef.getPath());
-        } else {
-            Toast.makeText(this, "Error: Restaurant ID not passed to Table Management.", Toast.LENGTH_LONG).show();
-            Log.e(TAG, "Restaurant ID missing from Intent.");
+        restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
+        if (restaurantId == null) {
+            Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
+        CollectionReference tablesRef = db.collection("restaurants").document(restaurantId).collection("tables");
+        setupMode = MODE_SETUP.equals(getIntent().getStringExtra(EXTRA_MODE));
 
-        canEditTables = getIntent().getBooleanExtra(EXTRA_CAN_EDIT_TABLES, true);
+        setTitle(setupMode ? R.string.title_edit_tables : R.string.title_tables);
+        ((TextView) findViewById(R.id.text_tables_hint))
+                .setText(setupMode ? R.string.tables_hint_admin : R.string.tables_hint_waiter);
+        TextView emptyView = findViewById(R.id.text_tables_empty);
+        emptyView.setText(setupMode ? R.string.tables_empty_admin : R.string.tables_empty_waiter);
 
-        FloatingActionButton buttonAddTable = findViewById(R.id.button_add_table);
-        if (!canEditTables) {
-            buttonAddTable.setVisibility(View.GONE);
-        }
-        buttonAddTable.setOnClickListener(v -> {
-            Log.d(TAG, "Add Table button clicked.");
-            Intent intent = new Intent(TableManagementActivity.this, AddEditTableActivity.class);
+        View addButton = findViewById(R.id.button_add_table);
+        addButton.setVisibility(setupMode ? View.VISIBLE : View.GONE);
+        addButton.setOnClickListener(v -> {
+            Intent intent = new Intent(this, AddEditTableActivity.class);
             intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
             startActivity(intent);
         });
 
-        recyclerView = findViewById(R.id.recycler_view_tables);
-        if (recyclerView == null) {
-            Log.e(TAG, "onCreate: RecyclerView with ID recycler_view_tables not found.");
-            Toast.makeText(this, "Layout error: RecyclerView not found.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        recyclerView.setHasFixedSize(true);
-        // LayoutManager will be set in onStart for robustness
-    }
-
-    private void setUpRecyclerViewAndAdapter() {
-        Log.d(TAG, "setUpRecyclerViewAndAdapter: Initializing or re-initializing adapter.");
-        if (tablesRef == null) {
-            Log.e(TAG, "setUpRecyclerViewAndAdapter: tablesRef is null, cannot create query.");
-            Toast.makeText(this, "Error: Tables reference not initialized for RecyclerView.", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        RecyclerView recyclerView = findViewById(R.id.recycler_view_tables);
+        boolean landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        recyclerView.setLayoutManager(new SafeGridLayoutManager(this, landscape ? 4 : 2));
+        recyclerView.setItemAnimator(null);
 
         Query query = tablesRef.orderBy("number", Query.Direction.ASCENDING);
         FirestoreRecyclerOptions<Table> options = new FirestoreRecyclerOptions.Builder<Table>()
                 .setQuery(query, Table.class)
                 .build();
-
-        if (adapter != null) {
-            adapter.stopListening();
-            Log.d(TAG, "setUpRecyclerViewAndAdapter: Stopped previous adapter before re-creation.");
-        }
-
         adapter = new TableAdapter(options);
-        Log.d(TAG, "setUpRecyclerViewAndAdapter: TableAdapter initialized.");
-
-        // Long click for taking orders
-        adapter.setOnItemLongClickListener((table, position) -> {
-            if (!canEditTables) return false;
-            Log.d(TAG, "Table item clicked for EDIT: " + table.getNumber());
-            Intent intent = new Intent(TableManagementActivity.this, AddEditTableActivity.class);
-            intent.putExtra("table", table);
-            intent.putExtra("tableId", table.getId()); // Pass the document ID
-            intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
-            startActivity(intent);
-
-            return true; // Consume the long click event
-        });
-
-        // Single click for editing table details
+        adapter.setOnDataChangedListener(() -> showEmptyState(recyclerView, emptyView, adapter.getItemCount() == 0));
         adapter.setOnItemClickListener((table, position) -> {
-            Log.d(TAG, "Table item long-clicked for ORDER: " + table.getNumber());
-            Intent intent = new Intent(TableManagementActivity.this, OrderTakingActivity.class);
-            intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
-            intent.putExtra(OrderTakingActivity.EXTRA_TABLE_ID, table.getId());
-            intent.putExtra(OrderTakingActivity.EXTRA_TABLE_NUMBER, table.getNumber());
-            intent.putExtra(OrderTakingActivity.EXTRA_TABLE_STATUS, table.getStatus());
-            intent.putExtra(OrderTakingActivity.EXTRA_TABLE_TOTAL_PRICE, table.getTotalPrice()); // <--- Pass the table's total price
-
-            startActivity(intent);
+            if (setupMode) openTableEditor(table);
+            else openOrder(table);
         });
+        recyclerView.setAdapter(adapter);
+    }
 
-        Log.d(TAG, "setUpRecyclerViewAndAdapter: Adapter and click listeners prepared.");
+    private void openOrder(Table table) {
+        Intent intent = new Intent(this, OrderTakingActivity.class);
+        intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
+        intent.putExtra(OrderTakingActivity.EXTRA_TABLE_ID, table.getId());
+        intent.putExtra(OrderTakingActivity.EXTRA_TABLE_NUMBER, table.getNumber());
+        intent.putExtra(OrderTakingActivity.EXTRA_TABLE_STATUS, table.getStatus());
+        intent.putExtra(OrderTakingActivity.EXTRA_TABLE_TOTAL_PRICE, table.getTotalPrice());
+        startActivity(intent);
+    }
+
+    private void openTableEditor(Table table) {
+        Intent intent = new Intent(this, AddEditTableActivity.class);
+        intent.putExtra("table", table);
+        intent.putExtra("tableId", table.getId());
+        intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
+        startActivity(intent);
     }
 
     @Override
     protected void onStart() {
         super.onStart();
-        Log.d(TAG, "onStart: TableManagementActivity entered. Starting fresh RecyclerView setup.");
-
-        recyclerView.setLayoutManager(new LinearLayoutManager(this)); // Always re-set LayoutManager
-        setUpRecyclerViewAndAdapter(); // This will create and prepare the 'adapter' instance
-
-        if (adapter != null) {
-            recyclerView.setAdapter(adapter); // Re-set the adapter
-            recyclerView.post(() -> {
-                if (adapter != null) {
-                    adapter.startListening();
-                    Log.d(TAG, "onStart: Adapter started listening (delayed via post()).");
-                } else {
-                    Log.w(TAG, "onStart: Adapter is null after post() delay (unexpected).");
-                }
-            });
-        } else {
-            Log.e(TAG, "onStart: Adapter is null immediately after setUpRecyclerViewAndAdapter(). Cannot proceed.");
-            Toast.makeText(this, "Failed to initialize table list.", Toast.LENGTH_LONG).show();
-            finish();
-        }
+        if (adapter != null) adapter.startListening();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        Log.d(TAG, "onStop: TableManagementActivity entered.");
-        if (adapter != null) {
-            adapter.stopListening();
-            Log.d(TAG, "onStop: Adapter stopped listening.");
-        } else {
-            Log.w(TAG, "onStop: Adapter is null, no need to stop listening.");
-        }
+        if (adapter != null) adapter.stopListening();
     }
 }

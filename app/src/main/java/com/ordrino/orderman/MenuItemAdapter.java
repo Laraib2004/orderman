@@ -1,6 +1,5 @@
 package com.ordrino.orderman;
 
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,7 +10,10 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.firebase.ui.firestore.FirestoreRecyclerAdapter;
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
 
+import com.google.android.material.card.MaterialCardView;
+
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItemAdapter.MenuItemHolder> {
@@ -20,6 +22,8 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     private OnItemQuantityChangeListener listener;
     // Map to store quantities for each menu item, keyed by MenuItemId
     private Map<String, Integer> itemQuantities = new HashMap<>();
+    private String searchText = "";
+    private Runnable onDataChanged;
 
     public MenuItemAdapter(@NonNull FirestoreRecyclerOptions<MenuItem> options) {
         super(options);
@@ -40,29 +44,63 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
 
     @Override
     protected void onBindViewHolder(@NonNull MenuItemHolder holder, int position, @NonNull MenuItem model) {
-        Log.d("MenuItemAdapter", "Binding item at position " + position +
-                ", Name: " + model.getName() +
-                ", ID: " + model.getId());
+        // Search works on the loaded menu: items that don't match collapse to nothing
+        boolean visible = matchesSearch(model);
+        holder.itemView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        ViewGroup.LayoutParams params = holder.itemView.getLayoutParams();
+        params.height = visible ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
+        holder.itemView.setLayoutParams(params);
+        if (!visible) return;
 
         holder.textViewName.setText(model.getName());
-        holder.textViewDescription.setText(model.getDescription());
         holder.textViewPrice.setText(String.format("€%.2f", model.getPrice()));
-        holder.textViewCategory.setText(model.getCategory());
-        holder.textViewType.setText(model.getType());
-        holder.textViewAvailable.setText(model.isAvailable() ? "Available" : "Not Available");
+        String description = model.getDescription();
+        holder.textViewDescription.setText(description);
+        holder.textViewDescription.setVisibility(description == null || description.isEmpty() ? View.GONE : View.VISIBLE);
 
-        // Set initial quantity from the map, or 0 if not present
-        int quantity;
-        if (itemQuantities.containsKey(model.getId())) {
-            quantity = itemQuantities.get(model.getId());
-        } else {
-            quantity = 0;
-        }
+        Integer stored = itemQuantities.get(model.getId());
+        int quantity = stored != null ? stored : 0;
         holder.textViewItemQuantity.setText(String.valueOf(quantity));
-        holder.textViewItemQuantity.setText(String.valueOf(quantity));
-
-        // Disable minus button if quantity is 0
         holder.buttonMinus.setEnabled(quantity > 0);
+        // Items being added stand out with a blue frame
+        holder.card.setStrokeWidth(quantity > 0 ? dp(holder.itemView, 3) : 0);
+    }
+
+    private static int dp(View view, int value) {
+        return Math.round(value * view.getResources().getDisplayMetrics().density);
+    }
+
+    private boolean matchesSearch(MenuItem item) {
+        if (searchText.isEmpty()) return true;
+        String name = item.getName() != null ? item.getName().toLowerCase(Locale.ROOT) : "";
+        String description = item.getDescription() != null ? item.getDescription().toLowerCase(Locale.ROOT) : "";
+        return name.contains(searchText) || description.contains(searchText);
+    }
+
+    /** Filters the list by name or description; an empty text shows everything. */
+    public void setSearchText(String text) {
+        searchText = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+        notifyDataSetChanged();
+        if (onDataChanged != null) onDataChanged.run();
+    }
+
+    /** Number of items currently shown, after the search filter. */
+    public int getVisibleCount() {
+        int count = 0;
+        for (int i = 0; i < getItemCount(); i++) {
+            if (matchesSearch(getItem(i))) count++;
+        }
+        return count;
+    }
+
+    public void setOnDataChangedListener(Runnable onDataChanged) {
+        this.onDataChanged = onDataChanged;
+    }
+
+    @Override
+    public void onDataChanged() {
+        super.onDataChanged();
+        if (onDataChanged != null) onDataChanged.run();
     }
 
     @NonNull
@@ -109,24 +147,20 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     }
 
     class MenuItemHolder extends RecyclerView.ViewHolder {
+        MaterialCardView card;
         TextView textViewName;
         TextView textViewDescription;
         TextView textViewPrice;
-        TextView textViewCategory;
-        TextView textViewType;
-        TextView textViewAvailable;
-        TextView textViewItemQuantity; // New
-        Button buttonPlus;           // New
-        Button buttonMinus;          // New
+        TextView textViewItemQuantity;
+        Button buttonPlus;
+        Button buttonMinus;
 
         public MenuItemHolder(@NonNull View itemView) {
             super(itemView);
+            card = itemView.findViewById(R.id.menu_item_card);
             textViewName = itemView.findViewById(R.id.text_view_name);
             textViewDescription = itemView.findViewById(R.id.text_view_description);
             textViewPrice = itemView.findViewById(R.id.text_view_price);
-            textViewCategory = itemView.findViewById(R.id.text_view_category);
-            textViewType = itemView.findViewById(R.id.text_view_type);
-            textViewAvailable = itemView.findViewById(R.id.text_view_available);
             textViewItemQuantity = itemView.findViewById(R.id.text_view_item_quantity);
             buttonPlus = itemView.findViewById(R.id.button_plus);
             buttonMinus = itemView.findViewById(R.id.button_minus);

@@ -11,34 +11,63 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="20dp"
+            android:text="Tap a dish or drink to change its price, VAT or availability."
+            android:textAppearance="@style/Ordrino.Text.Hint" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler_view_categories"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingBottom="8dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="8dp"
             android:clipToPadding="false"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="4dp"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            tools:listitem="@layout/item_category_chip"/>
+            tools:listitem="@layout/item_category_chip" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler_view_menu"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingBottom="112dp"
             android:scrollbars="vertical"
-            tools:listitem="@layout/item_menu_item" /> </LinearLayout>
+            tools:listitem="@layout/item_menu_management" />
+    </LinearLayout>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
+    <TextView
+        android:id="@+id/text_menu_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:gravity="center"
+        android:padding="32dp"
+        android:text="@string/menu_empty_admin"
+        android:textAppearance="@style/Ordrino.Text.Hint"
+        android:textSize="20sp"
+        android:visibility="gone" />
+
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/button_add_menu_item"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_alignParentEnd="true"
         android:layout_alignParentBottom="true"
-        android:layout_margin="16dp"
-        android:src="@drawable/ic_add"
-        app:fabSize="normal"
-        android:contentDescription="@string/add_menu_item_desc" /> </RelativeLayout>
+        android:layout_margin="20dp"
+        android:contentDescription="@string/add_menu_item_desc"
+        android:minHeight="64dp"
+        android:text="@string/add_menu_item"
+        android:textSize="19sp"
+        android:textStyle="bold"
+        app:icon="@drawable/ic_add"
+        app:iconSize="28dp" />
+</RelativeLayout>

@@ -37,7 +37,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
-public class PaymentActivity extends AppCompatActivity {
+public class PaymentActivity extends BaseActivity {
 
     private static final String TAG = "PaymentActivity";
     private Cancelable collectCancelable;
@@ -143,7 +143,7 @@ public class PaymentActivity extends AppCompatActivity {
                                                                                     finish();
                                                                                     return;
                                                                                 }
-                                                                                Toast.makeText(PaymentActivity.this, "Payment completed!", Toast.LENGTH_LONG).show();
+                                                                                Toast.makeText(PaymentActivity.this, "Paid.", Toast.LENGTH_LONG).show();
                                                                                 addReceiptToHistory(invoiceUrl, tableId, restaurantId);
                                                                                 Intent qr = new Intent(PaymentActivity.this, InvoiceQRCodeActivity.class);
                                                                                 qr.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);

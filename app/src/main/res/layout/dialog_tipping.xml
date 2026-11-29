@@ -3,28 +3,33 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:paddingStart="24dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="24dp">
 
     <TextView
         android:id="@+id/tv_sub_total"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="18sp"
-        android:textStyle="bold"
         android:layout_marginBottom="16dp"
-        android:text="@string/sub_total_placeholder" />
+        android:text="@string/sub_total_placeholder"
+        android:textColor="@color/text_primary"
+        android:textSize="24sp"
+        android:textStyle="bold" />
 
-    <TextView
+    <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Enter Tip Amount (€):" />
+        android:hint="Tip (optional, e.g. 2,00)">
 
-    <EditText
-        android:id="@+id/et_tip_amount"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:inputType="numberDecimal"
-        android:digits="0123456789.,"
-        android:hint="0.00"
-        android:maxLength="6" />
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/et_tip_amount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:digits="0123456789.,"
+            android:inputType="numberDecimal"
+            android:maxLength="6"
+            android:minHeight="64dp"
+            android:textSize="22sp" />
+    </com.google.android.material.textfield.TextInputLayout>
 </LinearLayout>

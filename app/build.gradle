@@ -11,16 +11,38 @@ android {
         applicationId "com.ordrino.orderman" // Replace with your package name
         minSdk 26 // Or your min SDK version
         targetSdk 33 // Or your target SDK version
-        versionCode 1
-        versionName "1.0"
+        // CI sets VERSION_CODE from the build number, so every release is newer than the last
+        // one and the in-app updater (config/app_update.version_code) can tell them apart
+        versionCode = (System.getenv("VERSION_CODE") ?: "2").toInteger()
+        versionName "2.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes from CI secrets; local release builds stay unsigned
+    def releaseKeystore = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // ./gradlew installDebug -PuseFirebaseEmulator=true talks to local Firebase emulators
+            buildConfigField "boolean", "USE_FIREBASE_EMULATOR",
+                    String.valueOf(project.findProperty("useFirebaseEmulator") == "true")
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (releaseKeystore) signingConfig signingConfigs.release
+            buildConfigField "boolean", "USE_FIREBASE_EMULATOR", "false"
         }
     }
     compileOptions {
@@ -31,17 +53,15 @@ android {
         viewBinding true
         buildConfig true
     }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+    lint {
+        // Existing warnings are reported in CI, but only real errors fail the build
+        abortOnError true
+        warningsAsErrors false
     }
-
 }
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'com.google.android.material:material:1.11.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
 
     implementation 'com.google.android.material:material:1.12.0' // Use the latest stable version
@@ -54,9 +74,9 @@ dependencies {
     implementation 'androidx.core:core:1.9.0' // or newer
 
     // Stripe
-    implementation("com.stripe:stripeterminal:4.5.0")
-    implementation "com.stripe:stripeterminal-taptopay:4.5.0"
-    implementation "com.stripe:stripeterminal-core:4.5.0"
+    implementation("com.stripe:stripeterminal:4.7.6")
+    implementation "com.stripe:stripeterminal-taptopay:4.7.6"
+    implementation "com.stripe:stripeterminal-core:4.7.6"
 
 
     // Firebase BoM (Bill of Materials) - ALWAYS use the BoM for consistent versions
@@ -67,8 +87,6 @@ dependencies {
 
     // Firebase Firestore
     implementation("com.google.firebase:firebase-firestore")
-    implementation 'androidx.navigation:navigation-fragment:2.6.0'
-    implementation 'androidx.navigation:navigation-ui:2.6.0'
     implementation 'androidx.activity:activity:1.8.0'
 
     implementation 'androidx.cardview:cardview:1.0.0'

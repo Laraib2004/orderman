@@ -10,6 +10,9 @@ import android.util.Log;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.security.MessageDigest;
 
 public class DownloadReceiver extends BroadcastReceiver {
 
@@ -40,17 +43,27 @@ public class DownloadReceiver extends BroadcastReceiver {
 
             if (cursor != null && cursor.moveToFirst()) {
 
-                int statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                int statusIndex = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS);
                 int status = cursor.getInt(statusIndex);
 
                 if (status == DownloadManager.STATUS_SUCCESSFUL) {
 
                     String uriString = cursor.getString(
-                            cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI));
+                            cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI));
 
                     Uri fileUri = Uri.parse(uriString);
 
                     File file = new File(fileUri.getPath());
+
+                    String expectedSha256 = context.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
+                            .getString("apk_sha256", null);
+                    if (expectedSha256 != null && !expectedSha256.isEmpty()
+                            && !expectedSha256.equals(sha256Of(file))) {
+                        Log.e("DownloadReceiver", "Update APK checksum mismatch, not installing");
+                        //noinspection ResultOfMethodCallIgnored
+                        file.delete();
+                        return;
+                    }
 
                     Uri contentUri = FileProvider.getUriForFile(
                             context,
@@ -70,5 +83,17 @@ public class DownloadReceiver extends BroadcastReceiver {
         } catch (Exception e) {
             Log.e("DownloadReceiver", "Install failed", e);
         }
+    }
+
+    private static String sha256Of(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : digest.digest()) hex.append(String.format("%02x", b));
+        return hex.toString();
     }
 }

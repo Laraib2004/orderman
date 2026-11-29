@@ -1,154 +1,148 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    One line of the bill. Two clearly labelled rows of buttons:
+    "On the bill" changes the order itself, "Paying now" picks what the guest pays for.
+-->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/bill_item_card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="6dp">
+    android:layout_marginStart="12dp"
+    android:layout_marginTop="6dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="6dp"
+    app:cardCornerRadius="16dp"
+    app:strokeColor="@color/free"
+    app:strokeWidth="0dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="14dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/text_view_order_item_name"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/text_view_order_item_name"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    tools:text="Item Name"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="@android:color/black" />
-
-                <TextView
-                    android:id="@+id/text_view_order_item_price"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    tools:text="€10.00"
-                    android:textSize="16sp"
-                    android:textColor="@android:color/darker_gray" />
-
-            </LinearLayout>
+                android:textColor="@color/text_primary"
+                android:textSize="21sp"
+                android:textStyle="bold"
+                tools:text="2 x Pizza Margherita" />
 
             <TextView
-                android:id="@+id/text_view_order_item_quantity"
+                android:id="@+id/text_view_order_item_price"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:minWidth="24dp"
-                android:textAlignment="center"
-                android:textSize="18sp"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/text_primary"
+                android:textSize="21sp"
                 android:textStyle="bold"
-                tools:text="x3" />
-
+                tools:text="18.00" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="12dp"
-            android:background="#e0e0e0" />
-
+        <!-- Change the order -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginEnd="16dp">
-
-                <ImageButton
-                    android:id="@+id/button_selection_decrement"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:src="@drawable/ic_remove"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Decrement Selection Quantity"
-                    app:tint="?attr/colorOnSurface" />
-
-                <TextView
-                    android:id="@+id/text_view_selected_quantity"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="40dp"
-                    android:gravity="center"
-                    android:text="0 / 3"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <ImageButton
-                    android:id="@+id/button_selection_increment"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:src="@drawable/ic_add"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Increment Selection Quantity"
-                    app:tint="?attr/colorOnSurface" />
-
-            </LinearLayout>
-
-            <View
+            <TextView
+                android:id="@+id/text_view_order_item_quantity"
                 android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <LinearLayout
-                android:id="@+id/layout_db_actions"
-                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:visibility="visible"> <ImageButton
+                android:layout_weight="1"
+                android:textAppearance="@style/Ordrino.Text.Hint"
+                tools:text="On the bill: 2" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/button_decrement"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_remove"
-                app:tint="?attr/colorOnSurface" />
+                style="@style/Ordrino.Button.Round.Light"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="One less on the bill"
+                app:icon="@drawable/ic_remove" />
 
-                <ImageButton
-                    android:id="@+id/button_increment"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_marginStart="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_add"
-                    app:tint="?attr/colorOnSurface" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_increment"
+                style="@style/Ordrino.Button.Round.Light"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="10dp"
+                android:contentDescription="One more on the bill"
+                app:icon="@drawable/ic_add" />
 
-                <ImageButton
-                    android:id="@+id/button_remove"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@android:drawable/ic_menu_close_clear_cancel"
-                    app:tint="@color/red_500" />
-            </LinearLayout>
-
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_remove"
+                style="@style/Ordrino.Button.Round"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="10dp"
+                android:contentDescription="Remove from the bill"
+                app:backgroundTint="@color/busy_light"
+                app:icon="@drawable/ic_delete"
+                app:iconTint="@color/danger" />
         </LinearLayout>
 
-    </LinearLayout>
+        <!-- Choose what is paid now -->
+        <LinearLayout
+            android:id="@+id/layout_pay_now"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/rounded_background_light_grey"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="8dp">
 
-</androidx.cardview.widget.CardView>
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="@string/bill_pay_now"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_selection_decrement"
+                style="@style/Ordrino.Button.Round.Light"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="Pay one less"
+                app:icon="@drawable/ic_remove" />
+
+            <TextView
+                android:id="@+id/text_view_selected_quantity"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:minWidth="76dp"
+                android:textColor="@color/text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                tools:text="1 of 2" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_selection_increment"
+                style="@style/Ordrino.Button.Round"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="Pay one more"
+                app:backgroundTint="@color/free"
+                app:icon="@drawable/ic_add" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

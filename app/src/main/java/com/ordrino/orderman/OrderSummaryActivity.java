@@ -8,6 +8,7 @@ import static com.ordrino.orderman.OrderTakingActivity.EXTRA_TABLE_TOTAL_PRICE;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -41,7 +42,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class OrderSummaryActivity extends AppCompatActivity {
+public class OrderSummaryActivity extends BaseActivity {
 
     private static final String TAG = "OrderSummaryActivity";
     public static final String EXTRA_SELECTED_ITEMS = "EXTRA_SELECTED_ITEMS";
@@ -59,7 +60,8 @@ public class OrderSummaryActivity extends AppCompatActivity {
     private RecyclerView recyclerViewOrderSummary;
     private Button buttonCashPayment;
     private Button buttonCardPayment;
-    private ImageButton buttonTransferTables;
+    private Button buttonTransferTables;
+    private Button buttonSelectAll;
     private ProgressBar progressBar;
 
     private String restaurantId;
@@ -121,6 +123,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
         buttonCashPayment = findViewById(R.id.button_cash_payment);
         buttonCardPayment = findViewById(R.id.button_card_payment);
         buttonTransferTables = findViewById(R.id.button_transfer_tables);
+        buttonSelectAll = findViewById(R.id.button_select_all);
         progressBar = findViewById(R.id.progress_bar_loading);
 
         if (getIntent().hasExtra(EXTRA_RESTAURANT_ID) &&
@@ -138,11 +141,11 @@ public class OrderSummaryActivity extends AppCompatActivity {
             itemsOrderedRef = tableDocRef.collection("currentOrder");
             restaurantDocRef = db.collection("restaurants").document(restaurantId);
 
-            setTitle("Order Summary - Table " + tableNumber);
+            setTitle(getString(R.string.title_bill) + " · " + getString(R.string.table_number, tableNumber));
             updateSummaryTableInfoDisplay();
 
         } else {
-            Toast.makeText(this, "Error: Order information missing.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Please open the table again.", Toast.LENGTH_LONG).show();
             Log.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
             finish();
             return;
@@ -174,7 +177,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
             Map<String, Integer> itemsToPayQuantities = orderSummaryAdapter.getItemsToPay();
 
             if (itemsToPayQuantities.isEmpty()) {
-                Toast.makeText(this, "Please select at least one unit to pay for.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "First choose what is paid: tap \"Select everything\" or the green +.", Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -217,20 +220,12 @@ public class OrderSummaryActivity extends AppCompatActivity {
             final double subTotal = calculatedSubTotal;
 
 
-            new AlertDialog.Builder(this)
-                    .setTitle("Confirm Cash Payment")
-                    .setMessage("Confirm payment selection. You will be prompted to add a tip.")
-                    .setPositiveButton("Proceed", (dialog, which) -> {
+            showTippingDialog(false, subTotal, selectedItemsList);
+        });
 
-                        // 2. Launch Tipping Dialog
-                        showTippingDialog(
-                                false, // isCard = false (Cash payment)
-                                subTotal, // Now guaranteed effectively final
-                                selectedItemsList // Now guaranteed final
-                        );
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show();
+        buttonSelectAll.setOnClickListener(v -> {
+            orderSummaryAdapter.selectAllForPayment();
+            updatePaymentButtonTotalPrice();
         });
 
         buttonCardPayment.setOnClickListener(v -> {
@@ -248,7 +243,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
             else {
                 if (!nfcAdapter.isEnabled()) {
                     // NFC supported but disabled
-                    new AlertDialog.Builder(this)
+                    new MaterialAlertDialogBuilder(this)
                             .setTitle("Enable NFC")
                             .setMessage("This app requires NFC to work. Do you want to enable it now?")
                             .setCancelable(false)
@@ -269,7 +264,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
                     // You'll want to pass the total price of all selected items, not the whole table
                     Map<String, Integer> itemsToPayQuantities = orderSummaryAdapter.getItemsToPay();
                     if (itemsToPayQuantities.isEmpty()) {
-                        Toast.makeText(this, "Please select at least one unit to pay for.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "First choose what is paid: tap \"Select everything\" or the green +.", Toast.LENGTH_LONG).show();
                         hideProgressBar();
                         return;
                     }
@@ -314,7 +309,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
             Map<String, Integer> itemsToTransferQuantities = orderSummaryAdapter.getItemsToPay();
 
             if (itemsToTransferQuantities.isEmpty()) {
-                Toast.makeText(this, "Please select at least one unit to transfer.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "First choose what to move with the green +, then tap \"Move to table\".", Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -402,8 +397,8 @@ public class OrderSummaryActivity extends AppCompatActivity {
                 tableNumbers[i] = "Table " + destinationTables.get(i).getNumber();
             }
 
-            new AlertDialog.Builder(this)
-                    .setTitle("Select Destination Table")
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Move to which table?")
                     .setSingleChoiceItems(tableNumbers, -1, (dialog, which) -> {
                         Table selectedTable = destinationTables.get(which);
                         dialog.dismiss();
@@ -601,13 +596,13 @@ public class OrderSummaryActivity extends AppCompatActivity {
         TextView tvSubTotal = dialogView.findViewById(R.id.tv_sub_total); // You need this ID in dialog_tipping.xml
         EditText etTipAmount = dialogView.findViewById(R.id.et_tip_amount); // You need this ID
 
-        tvSubTotal.setText(getString(R.string.sub_total_format) + String.format(" %.2f", subTotal));
+        tvSubTotal.setText(String.format("To pay: €%.2f", subTotal));
 
         // 2. Build the AlertDialog
-        new AlertDialog.Builder(this)
-                .setTitle("Add Tip (Optional)")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(isCard ? "Card payment" : "Cash payment")
                 .setView(dialogView)
-                .setPositiveButton("Pay", (dialog, which) -> {
+                .setPositiveButton(isCard ? "Continue to card" : "Cash received", (dialog, which) -> {
                     String tipText = etTipAmount.getText().toString().trim();
                     double tipAmount = 0.0;
                     if (!tipText.isEmpty()) {
@@ -617,7 +612,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
                             tipAmount = -1;
                         }
                         if (tipAmount < 0) {
-                            Toast.makeText(this, "Invalid tip amount: " + tipText, Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, "The tip \"" + tipText + "\" is not a valid amount.", Toast.LENGTH_LONG).show();
                             hideProgressBar();
                             return;
                         }
@@ -685,7 +680,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
                                     hideProgressBar();
                                     if (invoiceUrl == null || invoiceUrl.isEmpty()) {
                                         // The sale is booked, so close the items, but staff must know there's no receipt.
-                                        new AlertDialog.Builder(OrderSummaryActivity.this)
+                                        new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
                                                 .setTitle("No fiscal receipt issued")
                                                 .setMessage("The cash payment was recorded, but the fiscal receipt failed:\n\n"
                                                         + fiscalError + "\n\nIssue the receipt manually.")
@@ -772,7 +767,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
     }
 
     private void updateSummaryTableInfoDisplay() {
-        textViewSummaryTableInfo.setText("Table: " + tableNumber + " - Total: €" + String.format("%.2f", currentTableTotalPrice));
+        textViewSummaryTableInfo.setText(String.format("Total on the bill: €%.2f", currentTableTotalPrice));
     }
 
     // In OrderSummaryActivity.java
@@ -875,9 +870,11 @@ public class OrderSummaryActivity extends AppCompatActivity {
             }
         }
 
+        boolean nothingSelected = totalPriceOfSelectedItems <= 0;
         String priceText = String.format("€%.2f", totalPriceOfSelectedItems);
-        buttonCashPayment.setText("CASH (" + priceText + ")");
-        buttonCardPayment.setText("CARD (" + priceText + ")");
+        buttonCashPayment.setText(nothingSelected ? getString(R.string.pay_cash) : getString(R.string.pay_cash) + " " + priceText);
+        buttonCardPayment.setText(nothingSelected ? getString(R.string.pay_card) : getString(R.string.pay_card) + " " + priceText);
+        buttonSelectAll.setEnabled(!orderSummaryAdapter.isEverythingSelected());
     }
     /**
      * Changes the quantity of one item on the table's bill (tables/{id}/currentOrder) and the
@@ -1060,7 +1057,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
     }
 
     private void removeOrderItem(OrderItem orderItem) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Remove Item")
                 .setMessage("Are you sure you want to remove " + orderItem.getName() + " from the order?")
                 .setPositiveButton("Yes", (dialog, which) ->
@@ -1247,7 +1244,7 @@ public class OrderSummaryActivity extends AppCompatActivity {
     }
 
     private void showAlertDialog(String title, String message, boolean openSettings) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this);
         builder.setTitle(title)
                 .setMessage(message)
                 .setCancelable(false)

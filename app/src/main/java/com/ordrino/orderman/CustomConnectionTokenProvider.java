@@ -4,6 +4,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -24,6 +27,7 @@ import java.net.URL;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -51,6 +55,12 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
             backendUrl = DEFAULT_BACKEND_URL;
         }
         backendUrl = backendUrl.trim();
+        // Staff login tokens are sent to this URL: never over plain HTTP (except the emulator's
+        // own computer in debug builds)
+        if (!backendUrl.startsWith("https://") && !(BuildConfig.DEBUG && backendUrl.startsWith("http://10.0.2.2"))) {
+            Log.w("CustomConnection", "Ignoring insecure backend URL " + backendUrl);
+            backendUrl = DEFAULT_BACKEND_URL;
+        }
         // Ensure URL doesn't end with slash to avoid double slashes
         this.backendUrl = backendUrl.endsWith("/") ? backendUrl.substring(0, backendUrl.length() - 1) : backendUrl;
     }
@@ -61,10 +71,17 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     private static final int CONNECT_TIMEOUT_MS = 30_000;
     private static final int READ_TIMEOUT_MS = 90_000;
 
+    // Must run on a background thread: waits for Firebase to hand out the login token.
     private HttpURLConnection openPost(String path) throws Exception {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) throw new Exception("You are signed out. Please sign in again.");
+        // The backend checks this token and only acts for the user's own restaurant
+        String idToken = Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).getToken();
+
         HttpURLConnection conn = (HttpURLConnection) new URL(backendUrl + path).openConnection();
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/json");
+        conn.setRequestProperty("Authorization", "Bearer " + idToken);
         conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
         conn.setReadTimeout(READ_TIMEOUT_MS);
         conn.setDoOutput(true);
@@ -111,6 +128,11 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     private static String optText(JSONObject json, String key) {
         if (json.isNull(key)) return "";
         return json.optString(key, "");
+    }
+
+    // Bill items are stored under their menu item's id
+    private static String menuItemIdOf(OrderItem item) {
+        return item.getMenuItemId() != null ? item.getMenuItemId() : item.getId();
     }
 
     // Pulls a readable reason out of a payment response whose fiscal receipt was not issued.
@@ -225,6 +247,8 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                         itemJson.put("name", item.getName());
                         itemJson.put("quantity", item.getQuantity());
                         itemJson.put("unit_price", Money.toCents(item.getPrice()));
+                        // The backend looks up this item's VAT rate in the menu
+                        itemJson.put("menu_item_id", menuItemIdOf(item));
                         itemsArray.put(itemJson);
                     }
                     body.put("items", itemsArray);
@@ -274,6 +298,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                     itemJson.put("name", item.getName());
                     itemJson.put("quantity", item.getQuantity());
                     itemJson.put("unit_price", Money.toCents(item.getPrice())); // In cents
+                    itemJson.put("menu_item_id", menuItemIdOf(item));
                     itemsArray.put(itemJson);
                 }
                 body.put("items", itemsArray);

@@ -23,7 +23,7 @@
             android:layout_height="36dp"
             android:layout_marginEnd="16dp"
             android:src="@drawable/ic_receipt"
-            app:tint="@color/design_default_color_primary_light"
+            app:tint="@color/brand"
             android:contentDescription="Receipt Icon" />
 
         <LinearLayout

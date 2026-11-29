@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -25,7 +26,7 @@ import com.google.firebase.firestore.WriteBatch;
 import java.util.ArrayList;
 import java.util.List;
 
-public class HistoryReceiptActivity extends AppCompatActivity {
+public class HistoryReceiptActivity extends BaseActivity {
 
     private static final String TAG = "HistoryReceiptActivity";
 
@@ -44,7 +45,7 @@ public class HistoryReceiptActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_history_receipt);
-        setTitle("Receipts");
+        setTitle(R.string.title_receipts_today);
 
         recyclerView = findViewById(R.id.recycler_view_receipts);
         clearHistoryButton = findViewById(R.id.btn_clear_history);
@@ -68,7 +69,7 @@ public class HistoryReceiptActivity extends AppCompatActivity {
 
     // Method to show the confirmation dialog before deleting
     private void showConfirmationDialog() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Confirm Deletion")
                 .setMessage("This operation should only be done after closing for the day, as it is irreversible. Are you sure you want to clear all receipts for today?")
                 .setPositiveButton("Clear All", (dialog, which) -> {

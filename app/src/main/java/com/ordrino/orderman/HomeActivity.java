@@ -1,0 +1,141 @@
+package com.ordrino.orderman;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.StringRes;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+/**
+ * The start screen after login, for every role. Instead of menus it shows one large tile per
+ * task, and only the tasks this person's role may do.
+ */
+public class HomeActivity extends AppCompatActivity {
+
+    public static final String EXTRA_ROLE = "EXTRA_ROLE";
+
+    private String restaurantId;
+    private String role;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_home);
+
+        restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
+        role = getIntent().getStringExtra(EXTRA_ROLE);
+        if (restaurantId == null || role == null) {
+            signOut();
+            return;
+        }
+
+        new AppUpdater(this).checkForUpdate();
+
+        ((TextView) findViewById(R.id.text_restaurant_and_role)).setText(roleLabel());
+        loadNames();
+        addTiles();
+
+        findViewById(R.id.button_sign_out).setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.sign_out_confirm_title)
+                .setMessage(R.string.sign_out_confirm_message)
+                .setPositiveButton(R.string.sign_out, (d, w) -> signOut())
+                .setNegativeButton(R.string.cancel, null)
+                .show());
+    }
+
+    private void addTiles() {
+        boolean isAdmin = "admin".equals(role);
+        boolean takesOrders = isAdmin || "waiter".equals(role);
+
+        if (takesOrders) {
+            addTile(R.drawable.ic_tables, R.string.tile_tables, R.string.tile_tables_subtitle,
+                    () -> openTables(TableManagementActivity.MODE_ORDERS));
+        }
+        addTile(R.drawable.ic_kitchen,
+                "barkeeper_preparer".equals(role) ? R.string.tile_bar : R.string.tile_kitchen,
+                R.string.tile_queue_subtitle,
+                () -> open(OrderQueueActivity.class));
+        if (isAdmin) {
+            addTile(R.drawable.ic_restaurant_menu, R.string.tile_menu, R.string.tile_menu_subtitle,
+                    () -> open(MenuManagementActivity.class));
+            addTile(R.drawable.ic_edit, R.string.tile_edit_tables, R.string.tile_edit_tables_subtitle,
+                    () -> openTables(TableManagementActivity.MODE_SETUP));
+            addTile(R.drawable.ic_settings, R.string.tile_settings, R.string.tile_settings_subtitle,
+                    () -> open(RestaurantSettingsActivity.class));
+        }
+    }
+
+    private void addTile(@DrawableRes int icon, @StringRes int title, @StringRes int subtitle, Runnable action) {
+        LinearLayout tiles = findViewById(R.id.tiles);
+        View tile = LayoutInflater.from(this).inflate(R.layout.item_home_tile, tiles, false);
+        ((ImageView) tile.findViewById(R.id.tile_icon)).setImageResource(icon);
+        ((TextView) tile.findViewById(R.id.tile_title)).setText(title);
+        ((TextView) tile.findViewById(R.id.tile_subtitle)).setText(subtitle);
+        tile.setOnClickListener(v -> action.run());
+        tiles.addView(tile);
+    }
+
+    private void openTables(String mode) {
+        Intent intent = new Intent(this, TableManagementActivity.class);
+        intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
+        intent.putExtra(TableManagementActivity.EXTRA_MODE, mode);
+        startActivity(intent);
+    }
+
+    private void open(Class<?> screen) {
+        Intent intent = new Intent(this, screen);
+        intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
+        intent.putExtra(EXTRA_ROLE, role);
+        startActivity(intent);
+    }
+
+    private String roleLabel() {
+        switch (role) {
+            case "admin": return getString(R.string.role_admin);
+            case "waiter": return getString(R.string.role_waiter);
+            case "barkeeper_preparer": return getString(R.string.role_bar);
+            default: return getString(R.string.role_kitchen);
+        }
+    }
+
+    // "Hello, Maria!" and "Trattoria · Waiter"
+    private void loadNames() {
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user != null) {
+            db.collection("users").document(user.getUid()).get().addOnSuccessListener(doc -> {
+                String name = doc.getString("name");
+                if (name != null && !name.trim().isEmpty()) {
+                    ((TextView) findViewById(R.id.text_greeting)).setText(getString(R.string.home_greeting, name.trim()));
+                }
+            });
+        }
+        db.collection("restaurants").document(restaurantId).get().addOnSuccessListener(doc -> {
+            String restaurantName = doc.getString("name");
+            if (restaurantName != null && !restaurantName.trim().isEmpty()) {
+                ((TextView) findViewById(R.id.text_restaurant_and_role)).setText(restaurantName.trim() + " · " + roleLabel());
+            }
+        });
+    }
+
+    private void signOut() {
+        FirebaseAuth.getInstance().signOut();
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+        if (restaurantId == null) Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
+        finish();
+    }
+}

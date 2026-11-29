@@ -17,6 +17,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.firestore.DocumentReference;
@@ -31,7 +32,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
-public class InvoiceQRCodeActivity extends AppCompatActivity {
+public class InvoiceQRCodeActivity extends BaseActivity {
 
     private static final String TAG = "InvoiceQRCodeActivity";
 
@@ -53,6 +54,7 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_invoice_qrcode);
+        findViewById(R.id.button_done).setOnClickListener(v -> finish());
 
         db = FirebaseFirestore.getInstance();
         qrImageView = findViewById(R.id.qrImageView);
@@ -160,11 +162,11 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
 
     private void updateStornoButtonState(boolean isVoided) {
         if (isVoided) {
-            buttonStorno.setText("RECEIPT ALREADY VOIDED");
+            buttonStorno.setText("This receipt was cancelled");
             buttonStorno.setBackgroundColor(getResources().getColor(android.R.color.darker_gray));
             buttonStorno.setEnabled(false);
         } else {
-            buttonStorno.setText("STORNO RECEIPT");
+            buttonStorno.setText("Cancel this receipt (storno)");
             buttonStorno.setEnabled(true); // Now safe to enable
         }
     }
@@ -180,12 +182,13 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
     }
 
     private void showStornoConfirmationDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle("Void Receipt")
-                .setMessage("Are you sure? This will send a cancellation to Agenzia delle Entrate.")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Cancel this receipt?")
+                .setMessage("The cancellation is sent to the Agenzia delle Entrate.\n\n"
+                        + "This does NOT give money back to a card. Refund card payments separately in Stripe.")
                 .setIcon(android.R.drawable.ic_dialog_alert)
-                .setPositiveButton("Yes, Void It", (dialog, whichButton) -> performStorno())
-                .setNegativeButton("No", null)
+                .setPositiveButton("Yes, cancel it", (dialog, whichButton) -> performStorno())
+                .setNegativeButton("No, keep it", null)
                 .show();
     }
 
@@ -196,12 +199,12 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
         }
 
         buttonStorno.setEnabled(false);
-        buttonStorno.setText("Voiding...");
+        buttonStorno.setText("Cancelling...");
 
         tokenProvider.voidReceipt(receiptUuid, restaurantId, new CustomConnectionTokenProvider.VoidReceiptCallback() {
             @Override
             public void onSuccess(String voidUuid, String status) {
-                Toast.makeText(InvoiceQRCodeActivity.this, "Void Success!", Toast.LENGTH_LONG).show();
+                Toast.makeText(InvoiceQRCodeActivity.this, "Receipt cancelled.", Toast.LENGTH_LONG).show();
 
                 // 🔹 NEW: Update Firestore with BOTH status and the new UUID
                 if (currentReceiptDocRef != null) {

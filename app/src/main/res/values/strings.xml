@@ -1,10 +1,118 @@
 <resources>
-    <string name="app_name">Orderman</string>
-    <!-- Strings used for fragments for navigation -->
-    <string name="first_fragment_label">First Fragment</string>
-    <string name="second_fragment_label">Second Fragment</string>
-    <string name="next">Next</string>
-    <string name="previous">Previous</string>
+    <string name="app_name">Ordrino</string>
+
+    <!-- Login -->
+    <string name="login_title">Welcome</string>
+    <string name="login_subtitle">Sign in with the email and password your manager gave you.</string>
+    <string name="login_email">Email</string>
+    <string name="login_password">Password</string>
+    <string name="login_button">Sign in</string>
+    <string name="login_help">Forgot your password? Ask your restaurant manager.</string>
+
+    <!-- Home -->
+    <string name="home_greeting_default">Hello!</string>
+    <string name="home_greeting">Hello, %1$s!</string>
+    <string name="home_question">What would you like to do?</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_confirm_title">Sign out?</string>
+    <string name="sign_out_confirm_message">You will need your email and password to sign in again.</string>
+    <string name="tile_tables">Tables and orders</string>
+    <string name="tile_tables_subtitle">Take orders and get paid</string>
+    <string name="tile_kitchen">Kitchen orders</string>
+    <string name="tile_bar">Bar orders</string>
+    <string name="tile_queue_subtitle">See what needs to be prepared</string>
+    <string name="tile_menu">Menu</string>
+    <string name="tile_menu_subtitle">Dishes, drinks, prices and VAT</string>
+    <string name="tile_edit_tables">Set up tables</string>
+    <string name="tile_edit_tables_subtitle">Add, change or remove tables</string>
+    <string name="tile_settings">Restaurant details</string>
+    <string name="tile_settings_subtitle">Name, address, VAT number and default VAT</string>
+    <string name="role_admin">Manager</string>
+    <string name="role_waiter">Waiter</string>
+    <string name="role_kitchen">Kitchen</string>
+    <string name="role_bar">Bar</string>
+
+    <!-- Screen titles -->
+    <string name="title_tables">Tables</string>
+    <string name="title_edit_tables">Set up tables</string>
+    <string name="title_menu">Menu</string>
+    <string name="title_add_menu_item">New dish or drink</string>
+    <string name="title_edit_menu_item">Change dish or drink</string>
+    <string name="title_add_table">New table</string>
+    <string name="title_edit_table">Change table</string>
+    <string name="title_order">Take order</string>
+    <string name="title_bill">Bill</string>
+    <string name="title_payment">Card payment</string>
+    <string name="title_receipt">Receipt</string>
+    <string name="title_receipts_today">Receipts today</string>
+    <string name="title_queue">Orders to prepare</string>
+    <string name="title_served">Served orders</string>
+    <string name="title_settings">Restaurant details</string>
+    <string name="title_card_reader">Card reader</string>
+
+    <!-- Tables -->
+    <string name="table_number">Table %1$d</string>
+    <string name="table_free">FREE</string>
+    <string name="table_busy">OCCUPIED</string>
+    <string name="table_seats">%1$d seats</string>
+    <string name="table_open_bill">Open bill: €%1$.2f</string>
+    <string name="tables_empty_admin">No tables yet.\n\nTap \"Add table\" below to create your first table.</string>
+    <string name="tables_empty_waiter">No tables yet.\n\nAsk your manager to set up the tables.</string>
+    <string name="tables_hint_waiter">Tap a table to take an order.</string>
+    <string name="tables_hint_admin">Tap a table to change or remove it.</string>
+    <string name="add_table">Add table</string>
+
+    <!-- Menu -->
+    <string name="add_menu_item">Add dish or drink</string>
+    <string name="add_menu_item_desc">Add a new dish or drink</string>
+    <string name="menu_empty_admin">The menu is empty.\n\nTap \"Add dish or drink\" below to add the first one.</string>
+    <string name="menu_empty_waiter">Nothing found.\n\nThe manager adds dishes and drinks in \"Menu\".</string>
+    <string name="menu_search_hint">Search the menu</string>
+    <string name="menu_item_name">Name (e.g. Margherita)</string>
+    <string name="menu_item_description">Description (optional)</string>
+    <string name="menu_item_price">Price in € (e.g. 9,50)</string>
+    <string name="menu_item_category">Category</string>
+    <string name="menu_item_type">Food or drink</string>
+    <string name="menu_item_vat">VAT (IVA)</string>
+    <string name="menu_item_vat_help" formatted="false">Restaurants usually use 10% for everything served at the table. Ask your accountant if you are unsure.</string>
+    <string name="menu_item_stripe_tax">Stripe tax category</string>
+    <string name="menu_item_available">Can be ordered right now</string>
+    <string name="save">Save</string>
+    <string name="not_available">Not available</string>
+
+    <!-- Order taking -->
+    <string name="order_bill_total">Table %1$d · Bill so far €%2$.2f</string>
+    <string name="order_new_items">Not sent yet: %1$d item(s) · €%2$.2f</string>
+    <string name="order_nothing_new">Tap + to add dishes and drinks.</string>
+    <string name="order_send">Send to kitchen</string>
+    <string name="order_view_bill">Bill and payment</string>
+    <string name="order_receipts">Receipts</string>
+
+    <!-- Bill -->
+    <string name="bill_select_hint">Choose what is paid now with + and –, or tap \"Select everything\".</string>
+    <string name="bill_select_all">Select everything</string>
+    <string name="pay_card">Card</string>
+    <string name="pay_cash">Cash</string>
+    <string name="move_items">Move to table</string>
+    <string name="bill_on_bill">On the bill</string>
+    <string name="bill_pay_now">Paying now</string>
+
+    <!-- Restaurant settings -->
+    <string name="settings_name">Restaurant name</string>
+    <string name="settings_address">Street and number</string>
+    <string name="settings_city">City</string>
+    <string name="settings_province">Province (e.g. BZ)</string>
+    <string name="settings_vat_number">VAT number (Partita IVA)</string>
+    <string name="settings_default_vat">Default VAT for dishes without their own rate</string>
+    <string name="settings_saved">Saved.</string>
+    <string name="settings_receipts_note">Card payments and fiscal receipts are connected by Ordrino support. Contact us to change them.</string>
+
+    <!-- Misc -->
+    <string name="sub_total_placeholder">Total</string>
+    <string name="sub_total_format">Subtotal</string>
+    <string name="cancel">Cancel</string>
+    <string name="no_internet">No internet connection. Check the Wi-Fi and try again.</string>
+
     <string-array name="menu_categories">
         <item>Appetizers</item>
         <item>Main Course</item>
@@ -41,44 +149,4 @@
         <item>Food</item>
         <item>Drink</item>
     </string-array>
-    <string name="add_menu_item_desc">Add New Menu Item</string>
-
-    <string name="lorem_ipsum">
-        Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam in scelerisque sem. Mauris
-        volutpat, dolor id interdum ullamcorper, risus dolor egestas lectus, sit amet mattis purus
-        dui nec risus. Maecenas non sodales nisi, vel dictum dolor. Class aptent taciti sociosqu ad
-        litora torquent per conubia nostra, per inceptos himenaeos. Suspendisse blandit eleifend
-        diam, vel rutrum tellus vulputate quis. Aliquam eget libero aliquet, imperdiet nisl a,
-        ornare ex. Sed rhoncus est ut libero porta lobortis. Fusce in dictum tellus.\n\n
-        Suspendisse interdum ornare ante. Aliquam nec cursus lorem. Morbi id magna felis. Vivamus
-        egestas, est a condimentum egestas, turpis nisl iaculis ipsum, in dictum tellus dolor sed
-        neque. Morbi tellus erat, dapibus ut sem a, iaculis tincidunt dui. Interdum et malesuada
-        fames ac ante ipsum primis in faucibus. Curabitur et eros porttitor, ultricies urna vitae,
-        molestie nibh. Phasellus at commodo eros, non aliquet metus. Sed maximus nisl nec dolor
-        bibendum, vel congue leo egestas.\n\n
-        Sed interdum tortor nibh, in sagittis risus mollis quis. Curabitur mi odio, condimentum sit
-        amet auctor at, mollis non turpis. Nullam pretium libero vestibulum, finibus orci vel,
-        molestie quam. Fusce blandit tincidunt nulla, quis sollicitudin libero facilisis et. Integer
-        interdum nunc ligula, et fermentum metus hendrerit id. Vestibulum lectus felis, dictum at
-        lacinia sit amet, tristique id quam. Cras eu consequat dui. Suspendisse sodales nunc ligula,
-        in lobortis sem porta sed. Integer id ultrices magna, in luctus elit. Sed a pellentesque
-        est.\n\n
-        Aenean nunc velit, lacinia sed dolor sed, ultrices viverra nulla. Etiam a venenatis nibh.
-        Morbi laoreet, tortor sed facilisis varius, nibh orci rhoncus nulla, id elementum leo dui
-        non lorem. Nam mollis ipsum quis auctor varius. Quisque elementum eu libero sed commodo. In
-        eros nisl, imperdiet vel imperdiet et, scelerisque a mauris. Pellentesque varius ex nunc,
-        quis imperdiet eros placerat ac. Duis finibus orci et est auctor tincidunt. Sed non viverra
-        ipsum. Nunc quis augue egestas, cursus lorem at, molestie sem. Morbi a consectetur ipsum, a
-        placerat diam. Etiam vulputate dignissim convallis. Integer faucibus mauris sit amet finibus
-        convallis.\n\n
-        Phasellus in aliquet mi. Pellentesque habitant morbi tristique senectus et netus et
-        malesuada fames ac turpis egestas. In volutpat arcu ut felis sagittis, in finibus massa
-        gravida. Pellentesque id tellus orci. Integer dictum, lorem sed efficitur ullamcorper,
-        libero justo consectetur ipsum, in mollis nisl ex sed nisl. Donec maximus ullamcorper
-        sodales. Praesent bibendum rhoncus tellus nec feugiat. In a ornare nulla. Donec rhoncus
-        libero vel nunc consequat, quis tincidunt nisl eleifend. Cras bibendum enim a justo luctus
-        vestibulum. Fusce dictum libero quis erat maximus, vitae volutpat diam dignissim.
-    </string>
-    <string name="sub_total_placeholder">Total</string>
-    <string name="sub_total_format">Sub Total</string>
 </resources>

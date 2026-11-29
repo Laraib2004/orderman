@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:noHistory="true"
-    android:background="@android:color/white">
+    android:background="@color/background">
 
     <ProgressBar
         android:id="@+id/paymentProgressBar"
@@ -23,9 +23,11 @@
         android:id="@+id/loadingText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Processing payment..."
-        android:textSize="18sp"
-        android:textColor="@android:color/black"
+        android:text="Hold the card against the back of the phone..."
+        android:textSize="22sp"
+        android:gravity="center"
+        android:padding="24dp"
+        android:textColor="@color/text_primary"
         app:layout_constraintTop_toBottomOf="@id/paymentProgressBar"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

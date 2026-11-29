@@ -101,6 +101,7 @@ public class OrderItem implements  Parcelable {
 
     protected OrderItem(Parcel in) {
         id = in.readString();
+        menuItemId = in.readString();
         name = in.readString();
         price = in.readDouble();
         quantity = in.readInt();
@@ -129,6 +130,7 @@ public class OrderItem implements  Parcelable {
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(id);
+        dest.writeString(menuItemId);
         dest.writeString(name);
         dest.writeDouble(price);
         dest.writeInt(quantity);

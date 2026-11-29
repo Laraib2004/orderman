@@ -8,6 +8,7 @@ import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -23,7 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public class ArchivedOrdersActivity extends AppCompatActivity {
+public class ArchivedOrdersActivity extends BaseActivity {
 
     private static final String TAG = "ArchivedOrdersActivity";
 
@@ -60,7 +61,7 @@ public class ArchivedOrdersActivity extends AppCompatActivity {
 
     // Method to show the confirmation dialog
     private void showConfirmationDialog() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Confirm Archive Deletion")
                 .setMessage("This operation should only be done after closing for the day, as it is irreversible. Are you sure you want to clear the archived orders?")
                 .setPositiveButton("Clear Archive", (dialog, which) -> {

@@ -50,6 +50,11 @@ public class LoginActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
 
         loginButton.setOnClickListener(v -> loginUser());
+        // "Done" on the keyboard signs in, so nobody has to find the button behind the keyboard
+        passwordEditText.setOnEditorActionListener((v, actionId, event) -> {
+            loginUser();
+            return true;
+        });
     }
 
     @Override
@@ -60,7 +65,6 @@ public class LoginActivity extends AppCompatActivity {
             // User is already logged in, fetch their restaurantId and role, then redirect
             showProgressBar();
             emailEditText.setText(currentUser.getEmail());
-            passwordEditText.setText("secret");
             fetchUserRestaurantAndRole(currentUser.getUid());
         }
     }
@@ -75,7 +79,7 @@ public class LoginActivity extends AppCompatActivity {
         String password = passwordEditText.getText().toString().trim();
 
         if (email.isEmpty() || password.isEmpty()) {
-            Toast.makeText(LoginActivity.this, "Please enter email and password.",
+            Toast.makeText(LoginActivity.this, "Please type your email and your password.",
                     Toast.LENGTH_SHORT).show();
             return;
         }
@@ -149,24 +153,20 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void redirectBasedOnRole(String role, String restaurantId) {
-        Intent intent;
         switch (role) {
             case "admin":
-                intent = new Intent(LoginActivity.this, AdminDashboardActivity.class);
-                break;
             case "waiter":
-                intent = new Intent(LoginActivity.this, WaiterDashboardActivity.class);
-                break;
             case "kitchen_preparer":
             case "barkeeper_preparer":
-                intent = new Intent(LoginActivity.this, PreparerDashboardActivity.class);
                 break;
             default:
-                Toast.makeText(LoginActivity.this, "Unknown role: " + role, Toast.LENGTH_SHORT).show();
+                Toast.makeText(LoginActivity.this, "This account has no role in the app. Please contact your manager.", Toast.LENGTH_LONG).show();
                 mAuth.signOut();
                 return;
         }
-        intent.putExtra(EXTRA_RESTAURANT_ID, restaurantId); // Pass the restaurantId
+        Intent intent = new Intent(LoginActivity.this, HomeActivity.class);
+        intent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
+        intent.putExtra(HomeActivity.EXTRA_ROLE, role);
         startActivity(intent);
         finish();
     }

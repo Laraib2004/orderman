@@ -6,20 +6,50 @@
     android:layout_height="match_parent"
     tools:context=".TableManagementActivity">
 
+    <TextView
+        android:id="@+id/text_tables_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="4dp"
+        android:textAppearance="@style/Ordrino.Text.Hint"
+        tools:text="@string/tables_hint_waiter" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view_tables"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_below="@id/text_tables_hint"
+        android:clipToPadding="false"
+        android:padding="8dp"
+        android:paddingBottom="112dp"
         tools:listitem="@layout/item_table" />
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
+    <TextView
+        android:id="@+id/text_tables_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:gravity="center"
+        android:padding="32dp"
+        android:textAppearance="@style/Ordrino.Text.Hint"
+        android:textSize="20sp"
+        android:visibility="gone"
+        tools:text="@string/tables_empty_admin" />
+
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/button_add_table"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_alignParentEnd="true"
         android:layout_alignParentBottom="true"
-        android:layout_margin="16dp"
-        android:src="@drawable/ic_add"
-        app:fabSize="normal" />
-
+        android:layout_margin="20dp"
+        android:minHeight="64dp"
+        android:text="@string/add_table"
+        android:textSize="19sp"
+        android:textStyle="bold"
+        app:icon="@drawable/ic_add"
+        app:iconSize="28dp" />
 </RelativeLayout>

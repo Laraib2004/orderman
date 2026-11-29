@@ -5,11 +5,11 @@ import static com.ordrino.orderman.LoginActivity.EXTRA_RESTAURANT_ID;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
-import android.widget.ImageButton;
+import android.view.Menu;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -26,7 +26,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-public class OrderQueueActivity extends AppCompatActivity {
+public class OrderQueueActivity extends BaseActivity {
 
     private static final String TAG = "OrderQueueActivity";
 
@@ -35,35 +35,49 @@ public class OrderQueueActivity extends AppCompatActivity {
     private OrderAdapter adapter;
     private ListenerRegistration firestoreListener;
 
-    private TextView titleTextView;
     private RecyclerView recyclerViewOrderQueue;
     private String restaurantId;
-    private ImageButton archiveButton;
+    private TextView emptyView;
+    private static final int MENU_SERVED = 1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_order_queue);
 
-        titleTextView = findViewById(R.id.tv_order_queue_title);
         recyclerViewOrderQueue = findViewById(R.id.recycler_view_order_queue);
-        archiveButton = findViewById(R.id.btn_view_archive);
+        emptyView = findViewById(R.id.text_queue_empty);
+        String role = getIntent().getStringExtra(HomeActivity.EXTRA_ROLE);
+        setTitle("barkeeper_preparer".equals(role) ? R.string.tile_bar : R.string.tile_kitchen);
 
         if (getIntent().hasExtra(EXTRA_RESTAURANT_ID)) {
             restaurantId = getIntent().getStringExtra(EXTRA_RESTAURANT_ID);
         } else {
-            Toast.makeText(this, "Error: Restaurant ID not found.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
 
-        archiveButton.setOnClickListener(v -> {
+        setupRecyclerView();
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(Menu.NONE, MENU_SERVED, Menu.NONE, R.string.title_served)
+                .setIcon(R.drawable.outline_archive_24)
+                .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS | android.view.MenuItem.SHOW_AS_ACTION_WITH_TEXT);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull android.view.MenuItem item) {
+        if (item.getItemId() == MENU_SERVED) {
             Intent intent = new Intent(this, ArchivedOrdersActivity.class);
             intent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
             startActivity(intent);
-        });
-
-        setupRecyclerView();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
     @Override
@@ -114,6 +128,7 @@ public class OrderQueueActivity extends AppCompatActivity {
                 // --- END NEW CODE ---
 
                 adapter.updateData(newOrders);
+                showEmptyState(recyclerViewOrderQueue, emptyView, newOrders.isEmpty());
             }
         });
     }
@@ -149,8 +164,12 @@ public class OrderQueueActivity extends AppCompatActivity {
         }
 
         documentReference.update("status", newStatus)
-                .addOnSuccessListener(aVoid -> Log.d(TAG, "DocumentSnapshot successfully updated!"))
-                .addOnFailureListener(e -> Log.e(TAG, "Error updating document", e));
+                .addOnSuccessListener(aVoid -> Log.d(TAG, "Ticket moved to " + newStatus))
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error updating document", e);
+                    adapter.notifyDataSetChanged(); // re-enable the button
+                    Toast.makeText(this, "Could not update the order: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
     }
 
     @Override

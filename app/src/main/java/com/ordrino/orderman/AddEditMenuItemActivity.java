@@ -1,309 +1,250 @@
 package com.ordrino.orderman;
 
-import androidx.appcompat.app.AppCompatActivity;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.Toast;
-import java.util.List;
-import java.util.ArrayList;
 
+import com.google.android.gms.tasks.Task;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
-public class AddEditMenuItemActivity extends AppCompatActivity {
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Adds or changes one dish or drink. VAT is chosen here by the manager and the item is saved
+ * straight to Firestore. Only restaurants using Stripe Tax (tax_mode "stripe") also keep a
+ * Stripe product in sync, which needs their Stripe account.
+ */
+public class AddEditMenuItemActivity extends BaseActivity {
 
     private EditText editTextName;
     private EditText editTextDescription;
     private EditText editTextPrice;
-    private Spinner spinnerTextCategory;
-    private Spinner spinnerTextType;
+    private Spinner spinnerCategory;
+    private Spinner spinnerType;
+    private Spinner spinnerVatRate;
     private Spinner spinnerTaxCode;
-    private CheckBox checkBoxAvailable;
-    private EditText editTextImageUrl;
+    private CompoundButton switchAvailable;
     private Button buttonSave;
     private ProgressBar progressBar;
 
-    private FirebaseFirestore db = FirebaseFirestore.getInstance();
-    private CollectionReference menuItemsRef; // Now dynamic
-    private String restaurantId; // To store the received restaurant ID
+    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private CollectionReference menuItemsRef;
+    private String restaurantId;
     private String backendUrl;
+    private boolean usesStripeTax;
 
     private MenuItem currentMenuItem;
-    private SpinnerItem selectedItemTaxCode;
 
-    public class SpinnerItem {
-        private String displayName;
-        private String value;
+    /** Stripe Tax product categories; only shown for tax_mode "stripe". */
+    private static final class StripeTaxCode {
+        final String label;
+        final String code;
 
-        public SpinnerItem(String displayName, String value) {
-            this.displayName = displayName;
-            this.value = value;
-        }
-
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        public String getValue() {
-            return value;
+        StripeTaxCode(String label, String code) {
+            this.label = label;
+            this.code = code;
         }
 
         @Override
         public String toString() {
-            return displayName; // This determines what shows in the spinner
+            return label;
         }
     }
+
+    private static final List<StripeTaxCode> STRIPE_TAX_CODES = Arrays.asList(
+            new StripeTaxCode("Food for immediate consumption", "txcd_40060003"),
+            new StripeTaxCode("Soft drinks", "txcd_41040002"),
+            new StripeTaxCode("Ice cream", "txcd_40100004"),
+            new StripeTaxCode("Bottled water", "txcd_41030003"),
+            new StripeTaxCode("Spirits", "txcd_41020002"),
+            new StripeTaxCode("Wine", "txcd_41020003"),
+            new StripeTaxCode("Beer", "txcd_41020001"),
+            new StripeTaxCode("Non-alcoholic beer / wine", "txcd_41052001"),
+            new StripeTaxCode("Coffee, tea, milk drinks", "txcd_41060006"),
+            new StripeTaxCode("Juice, carbonated", "txcd_41040011"),
+            new StripeTaxCode("Juice, still", "txcd_41040024"),
+            new StripeTaxCode("Snacks", "txcd_40070005")
+    );
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add_edit_menu_item);
 
-        // Get restaurantId from the Intent
-        if (getIntent().hasExtra(LoginActivity.EXTRA_RESTAURANT_ID)) {
-            restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
-            var restaurantDocRef = db.collection("restaurants").document(restaurantId);
-            restaurantDocRef.get().addOnCompleteListener(task -> {
-                if (task.isSuccessful()) {
-                    DocumentSnapshot document = task.getResult();
-                    if (document.exists()) {
-                        backendUrl = document.getString("api_domain");
-                    }
-                }
-            });
-            // Construct the dynamic CollectionReference
-            menuItemsRef = db.collection("restaurants").document(restaurantId).collection("menuItems");
-        } else {
-            Toast.makeText(this, "Error: Restaurant ID not passed to Add/Edit Menu Item.", Toast.LENGTH_LONG).show();
+        restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
+        if (restaurantId == null) {
+            Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
+        menuItemsRef = db.collection("restaurants").document(restaurantId).collection("menuItems");
 
         editTextName = findViewById(R.id.edit_text_name);
         editTextDescription = findViewById(R.id.edit_text_description);
         editTextPrice = findViewById(R.id.edit_text_price);
-        spinnerTextCategory = findViewById(R.id.spinner_text_category);
-        spinnerTextType = findViewById(R.id.spinner_text_type);
+        spinnerCategory = findViewById(R.id.spinner_text_category);
+        spinnerType = findViewById(R.id.spinner_text_type);
+        spinnerVatRate = findViewById(R.id.spinner_vat_rate);
         spinnerTaxCode = findViewById(R.id.spinner_tax_code);
-        checkBoxAvailable = findViewById(R.id.checkbox_available);
-        editTextImageUrl = findViewById(R.id.edit_text_image_url);
+        switchAvailable = findViewById(R.id.checkbox_available);
         buttonSave = findViewById(R.id.button_save_menu_item);
         progressBar = findViewById(R.id.progress_bar_loading);
 
-
-        List<SpinnerItem> spinnerItemsTaxCode = new ArrayList<>();
-        spinnerItemsTaxCode.add(new SpinnerItem("Food for Immediate Consumption",
-                "txcd_40060003"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Carbonated Soft Drinks - 0% Fruit or Vegetable juice",
-                "txcd_41040002"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Ice Cream, Packaged - Less Than One Pint Container",
-                "txcd_40100004"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Bottled Water - Carbonated Naturally",
-                "txcd_41030003"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Alcoholic Beverages - Spirits",
-                "txcd_41020002"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Alcoholic Beverages - Wine",
-                "txcd_41020003"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Alcoholic Beverages - Beer/Malt Beverage",
-                "txcd_41020001"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Non-Alcoholic Beer/ Wine",
-                "txcd_41052001"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Milk Coffee Tea Cocoa Beverages",
-                "txcd_41060006"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Carbonated - Fruit or Vegetable juice",
-                "txcd_41040011"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Non-Carbonated - Fruit or Vegetable juice",
-                "txcd_41040024"));
-        spinnerItemsTaxCode.add(new SpinnerItem("Snack Foods",
-                "txcd_40070005"));
-
-        ArrayAdapter<CharSequence> adapterCategory = ArrayAdapter.createFromResource(this,
+        ArrayAdapter<CharSequence> categoryAdapter = ArrayAdapter.createFromResource(this,
                 R.array.category_item, android.R.layout.simple_spinner_item);
-        adapterCategory.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerCategory.setAdapter(categoryAdapter);
 
-        ArrayAdapter<CharSequence> adapterType = ArrayAdapter.createFromResource(this,
+        ArrayAdapter<CharSequence> typeAdapter = ArrayAdapter.createFromResource(this,
                 R.array.type_item, android.R.layout.simple_spinner_item);
-        adapterType.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        typeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerType.setAdapter(typeAdapter);
 
-        ArrayAdapter<SpinnerItem> adapterTaxCode = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_item,
-                spinnerItemsTaxCode
-        );
-        adapterTaxCode.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<VatRate> vatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, VatRate.ALL);
+        vatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerVatRate.setAdapter(vatAdapter);
+        spinnerVatRate.setSelection(VatRate.indexOf(VatRate.DEFAULT_CODE));
 
-        spinnerTextCategory.setAdapter(adapterCategory);
-        spinnerTextType.setAdapter(adapterType);
-        spinnerTaxCode.setAdapter(adapterTaxCode);
+        ArrayAdapter<StripeTaxCode> taxCodeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, STRIPE_TAX_CODES);
+        taxCodeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerTaxCode.setAdapter(taxCodeAdapter);
 
-        // Handle item selection
-        spinnerTaxCode.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                selectedItemTaxCode = (SpinnerItem) parent.getItemAtPosition(position);
+        currentMenuItem = (MenuItem) getIntent().getSerializableExtra("menuItem");
+        if (currentMenuItem != null) {
+            setTitle(R.string.title_edit_menu_item);
+            editTextName.setText(currentMenuItem.getName());
+            editTextDescription.setText(currentMenuItem.getDescription());
+            editTextPrice.setText(String.format(Locale.ITALY, "%.2f", currentMenuItem.getPrice()));
+            spinnerCategory.setSelection(Math.max(0, categoryAdapter.getPosition(currentMenuItem.getCategory())));
+            spinnerType.setSelection(Math.max(0, typeAdapter.getPosition(currentMenuItem.getType())));
+            switchAvailable.setChecked(currentMenuItem.isAvailable());
+            if (currentMenuItem.getVatRate() != null) {
+                spinnerVatRate.setSelection(VatRate.indexOf(currentMenuItem.getVatRate()));
             }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-                // Do nothing
-            }
-        });
-
-
-        if (getIntent().hasExtra("menuItem")) {
-            currentMenuItem = (MenuItem) getIntent().getSerializableExtra("menuItem");
-            if (currentMenuItem != null) {
-                setTitle("Edit Menu Item");
-                editTextName.setText(currentMenuItem.getName());
-                editTextDescription.setText(currentMenuItem.getDescription());
-                editTextPrice.setText(String.valueOf(currentMenuItem.getPrice()));
-                String category = currentMenuItem.getCategory();
-                int spinnerPositionCategory = adapterCategory.getPosition(category);
-                spinnerTextCategory.setSelection(spinnerPositionCategory);
-                String type = currentMenuItem.getType();
-                int spinnerPositionType = adapterType.getPosition(type);
-                spinnerTextType.setSelection(spinnerPositionType);
-                checkBoxAvailable.setChecked(currentMenuItem.isAvailable());
-                editTextImageUrl.setText(currentMenuItem.getImageUrl());
-                // Set type spinner selection
-                String taxCodeValue = currentMenuItem.getTaxCode();
-                for (int i = 0; i < adapterTaxCode.getCount(); i++) {
-                    if (adapterTaxCode.getItem(i).getValue().equals(taxCodeValue)) {
-                        spinnerTaxCode.setSelection(i);
-                        break;
-                    }
-                }
+            for (int i = 0; i < STRIPE_TAX_CODES.size(); i++) {
+                if (STRIPE_TAX_CODES.get(i).code.equals(currentMenuItem.getTaxCode())) spinnerTaxCode.setSelection(i);
             }
         } else {
-            setTitle("Add New Menu Item");
+            setTitle(R.string.title_add_menu_item);
         }
 
+        loadRestaurantSettings();
         buttonSave.setOnClickListener(v -> saveMenuItem());
+
+        View deleteButton = findViewById(R.id.button_delete_menu_item);
+        deleteButton.setVisibility(currentMenuItem != null && currentMenuItem.getId() != null ? View.VISIBLE : View.GONE);
+        deleteButton.setOnClickListener(v -> confirmDelete());
+    }
+
+    // Orders already on a bill keep their own copy of name and price, so deleting is safe
+    private void confirmDelete() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Delete " + currentMenuItem.getName() + "?")
+                .setMessage("It will no longer appear on the menu. Tip: to hide it only for today, switch off \"Can be ordered right now\" instead.")
+                .setPositiveButton("Delete", (d, w) -> {
+                    setSaving(true);
+                    menuItemsRef.document(currentMenuItem.getId()).delete()
+                            .addOnSuccessListener(r -> {
+                                Toast.makeText(this, "Deleted: " + currentMenuItem.getName(), Toast.LENGTH_SHORT).show();
+                                finish();
+                            })
+                            .addOnFailureListener(e -> {
+                                setSaving(false);
+                                Toast.makeText(this, "Not deleted: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            });
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void loadRestaurantSettings() {
+        db.collection("restaurants").document(restaurantId).get().addOnSuccessListener(doc -> {
+            backendUrl = doc.getString("api_domain");
+            usesStripeTax = "stripe".equals(doc.getString("tax_mode"));
+            findViewById(R.id.group_stripe_tax).setVisibility(usesStripeTax ? View.VISIBLE : View.GONE);
+            // New items start with the restaurant's usual rate
+            String defaultVat = doc.getString("default_vat_rate");
+            if (currentMenuItem == null && defaultVat != null) spinnerVatRate.setSelection(VatRate.indexOf(defaultVat));
+        });
     }
 
     private void saveMenuItem() {
-        showProgressBar();
-        // ... (input validation logic) ...
         String name = editTextName.getText().toString().trim();
-        String description = editTextDescription.getText().toString().trim();
-        String priceStr = editTextPrice.getText().toString().trim();
-        String category = spinnerTextCategory.getSelectedItem().toString();
-        String type = spinnerTextType.getSelectedItem().toString();
-        boolean available = checkBoxAvailable.isChecked();
-        String imageUrl = editTextImageUrl.getText().toString().trim();
-        String taxCode = selectedItemTaxCode != null ? selectedItemTaxCode.getValue() : "";
-        CustomConnectionTokenProvider conn = new CustomConnectionTokenProvider(restaurantId, backendUrl);
-
-        // Description is optional: most menu items ("Espresso", "Coca-Cola") don't need one
-        if (name.isEmpty() || priceStr.isEmpty() || category.isEmpty() || type.isEmpty() || taxCode.isEmpty()) {
-            Toast.makeText(this, "Please fill in name, price, category, type and tax code", Toast.LENGTH_SHORT).show();
-            hideProgressBar();
+        String priceText = editTextPrice.getText().toString().trim();
+        if (name.isEmpty()) {
+            editTextName.setError("Please type a name");
+            editTextName.requestFocus();
             return;
         }
-
         double price;
         try {
-            price = Money.round(Money.parse(priceStr));
+            price = Money.round(Money.parse(priceText));
         } catch (NumberFormatException e) {
             price = -1;
         }
         if (price <= 0) {
-            Toast.makeText(this, "Invalid price: " + priceStr, Toast.LENGTH_SHORT).show();
-            hideProgressBar();
+            editTextPrice.setError("Please type a price, for example 9,50");
+            editTextPrice.requestFocus();
             return;
         }
 
-        if (menuItemsRef == null) {
-            Toast.makeText(this, "Database reference not initialized.", Toast.LENGTH_SHORT).show();
-            hideProgressBar();
+        MenuItem item = currentMenuItem != null ? currentMenuItem : new MenuItem();
+        item.setName(name);
+        item.setDescription(editTextDescription.getText().toString().trim());
+        item.setPrice(price);
+        item.setCategory(spinnerCategory.getSelectedItem().toString());
+        item.setType(spinnerType.getSelectedItem().toString());
+        item.setAvailable(switchAvailable.isChecked());
+        item.setVatRate(((VatRate) spinnerVatRate.getSelectedItem()).code);
+        if (usesStripeTax) item.setTaxCode(((StripeTaxCode) spinnerTaxCode.getSelectedItem()).code);
+
+        setSaving(true);
+        if (!usesStripeTax) {
+            writeToMenu(item);
             return;
         }
+        new CustomConnectionTokenProvider(restaurantId, backendUrl).createOrupdateProduct(restaurantId, item,
+                currentMenuItem == null, new CustomConnectionTokenProvider.CreateUpdateProductCallback() {
+                    @Override
+                    public void onSuccess(String prodId) {
+                        if (prodId != null && !prodId.isEmpty()) item.setProdId(prodId);
+                        writeToMenu(item);
+                    }
 
-        if (currentMenuItem == null) {
-            // Add new item - Firestore will automatically generate a random ID
-            MenuItem newMenuItem = new MenuItem(name, description, price, category, type, available, imageUrl, taxCode, "");
-
-            conn.createOrupdateProduct(restaurantId, newMenuItem, true, new CustomConnectionTokenProvider.CreateUpdateProductCallback() {
-                @Override
-                public void onSuccess(String prodId) {
-                    newMenuItem.setProdId(prodId);
-                    menuItemsRef.add(newMenuItem)
-                            .addOnSuccessListener(documentReference -> {
-                        Toast.makeText(AddEditMenuItemActivity.this, "Menu Item added", Toast.LENGTH_SHORT).show();
-                        hideProgressBar();
-                        finish();
-                    })
-                    .addOnFailureListener(e -> {
-                        Toast.makeText(AddEditMenuItemActivity.this, "Error adding menu item: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                        hideProgressBar();
-                    });
-                }
-
-                @Override
-                public void onFailure(Exception e) {
-                    Toast.makeText(AddEditMenuItemActivity.this, "Menu Item NOT added: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    hideProgressBar();
-                }
-            });
-
-        } else {
-            // Update existing item
-            currentMenuItem.setName(name);
-            currentMenuItem.setDescription(description);
-            currentMenuItem.setPrice(price);
-            currentMenuItem.setCategory(category);
-            currentMenuItem.setType(type);
-            currentMenuItem.setAvailable(available);
-            currentMenuItem.setImageUrl(imageUrl);
-            currentMenuItem.setTaxCode(taxCode);
-
-            // Use the existing ID to update the document
-
-            conn.createOrupdateProduct(restaurantId, currentMenuItem, false, new CustomConnectionTokenProvider.CreateUpdateProductCallback() {
-                @Override
-                public void onSuccess(String prodId) {
-                    currentMenuItem.setProdId(prodId);
-                    menuItemsRef.document(currentMenuItem.getId()).set(currentMenuItem)
-                            .addOnSuccessListener(aVoid -> {
-                        Toast.makeText(AddEditMenuItemActivity.this, "Menu Item updated", Toast.LENGTH_SHORT).show();
-                        hideProgressBar();
-                        finish();
-                    })
-                    .addOnFailureListener(e -> {
-                        Toast.makeText(AddEditMenuItemActivity.this, "Error updating menu item: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                        hideProgressBar();
-                    });
-                }
-
-                @Override
-                public void onFailure(Exception e) {
-                    Toast.makeText(AddEditMenuItemActivity.this, "Menu Item NOT updated: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    hideProgressBar();
-                }
-            });
-
-        }
+                    @Override
+                    public void onFailure(Exception e) {
+                        setSaving(false);
+                        Toast.makeText(AddEditMenuItemActivity.this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 
-    public void showProgressBar() {
-        if (progressBar != null) {
-            progressBar.setVisibility(View.VISIBLE);
-            buttonSave.setEnabled(false);
-        }
+    private void writeToMenu(MenuItem item) {
+        Task<?> write = item.getId() == null
+                ? menuItemsRef.add(item)
+                : menuItemsRef.document(item.getId()).set(item);
+        write.addOnSuccessListener(r -> {
+                    Toast.makeText(this, "Saved: " + item.getName(), Toast.LENGTH_SHORT).show();
+                    finish();
+                })
+                .addOnFailureListener(e -> {
+                    setSaving(false);
+                    Toast.makeText(this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
     }
 
-    public void hideProgressBar() {
-        if (progressBar != null) {
-            progressBar.setVisibility(View.GONE);
-            buttonSave.setEnabled(true);
-        }
+    private void setSaving(boolean saving) {
+        progressBar.setVisibility(saving ? View.VISIBLE : View.GONE);
+        buttonSave.setEnabled(!saving);
     }
 }

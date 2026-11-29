@@ -1,47 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:orientation="vertical"
-    android:padding="16dp"
     tools:context=".OrderQueueActivity">
-
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp">
-
-        <TextView
-            android:id="@+id/tv_order_queue_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"
-            android:text="Pending Orders"
-            android:textSize="28sp"
-            android:textStyle="bold"
-            android:textColor="@android:color/black"/>
-
-        <ImageButton
-            android:id="@+id/btn_view_archive"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="View Archived Orders"
-            android:src="@drawable/outline_archive_24" />
-
-    </RelativeLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view_order_queue"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:padding="8dp"
         android:scrollbars="vertical"
-        tools:listitem="@layout/item_preparer_order"/>
+        tools:listitem="@layout/item_preparer_order" />
 
-</LinearLayout>
+    <TextView
+        android:id="@+id/text_queue_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:padding="32dp"
+        android:text="Nothing to prepare right now.\n\nNew orders appear here by themselves."
+        android:textAppearance="@style/Ordrino.Text.Hint"
+        android:textSize="20sp"
+        android:visibility="gone" />
+</FrameLayout>

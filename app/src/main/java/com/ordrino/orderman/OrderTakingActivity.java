@@ -4,20 +4,25 @@ import static com.ordrino.orderman.LoginActivity.EXTRA_RESTAURANT_ID;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Menu;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
@@ -35,7 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class OrderTakingActivity extends AppCompatActivity
+public class OrderTakingActivity extends BaseActivity
         implements CategoryFilterAdapter.OnCategoryClickListener,
         MenuItemAdapter.OnItemQuantityChangeListener {
 
@@ -60,7 +65,8 @@ public class OrderTakingActivity extends AppCompatActivity
     private Button buttonSendOrder;
     private Button buttonSummaryOrder;
     private ProgressBar progressBarLoading;
-    private ImageButton buttonViewHistory;
+    private TextView textViewPending;
+    private TextView textViewMenuEmpty;
 
     // Adapters
     private MenuItemAdapter menuAdapter;
@@ -114,7 +120,8 @@ public class OrderTakingActivity extends AppCompatActivity
         buttonSummaryOrder = findViewById(R.id.button_view_order_summary);
         recyclerViewCategories = findViewById(R.id.recycler_view_categories);
         progressBarLoading = findViewById(R.id.progress_bar_loading);
-        buttonViewHistory = findViewById(R.id.button_view_history);
+        textViewPending = findViewById(R.id.text_view_pending);
+        textViewMenuEmpty = findViewById(R.id.text_menu_empty);
 
         // 2. Setup Recycler Views Layout Managers
         recyclerViewMenuForOrder.setLayoutManager(new WrapContentLinearLayoutManager(this));
@@ -145,14 +152,14 @@ public class OrderTakingActivity extends AppCompatActivity
             tableDocRef = db.collection("restaurants").document(restaurantId).collection("tables").document(tableId);
             currentOrderSubcollectionRef = tableDocRef.collection("currentOrder");
 
-            setTitle("Table " + tableNumber);
+            setTitle(getString(R.string.table_number, tableNumber));
             updateTableInfoDisplay();
 
             // 5. Initialize Menu Adapter (Fix: Done once here)
             setUpMenuRecyclerView();
 
         } else {
-            Toast.makeText(this, "Error: Missing table information.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Please open the table again.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -168,17 +175,62 @@ public class OrderTakingActivity extends AppCompatActivity
                 summaryIntent.putExtra(EXTRA_TABLE_NUMBER, tableNumber);
                 summaryIntent.putExtra(EXTRA_TABLE_TOTAL_PRICE, currentTableTotalPrice);
                 startActivity(summaryIntent);
+            } else if (!pendingOrderItems.isEmpty()) {
+                Toast.makeText(this, "Tap \"Send to kitchen\" first, then the items are on the bill.", Toast.LENGTH_LONG).show();
             } else {
-                Toast.makeText(this, "No confirmed orders yet!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Nothing on the bill yet.", Toast.LENGTH_SHORT).show();
             }
         });
 
-        buttonViewHistory.setOnClickListener(v -> {
-            Intent historyIntent = new Intent(OrderTakingActivity.this, HistoryReceiptActivity.class);
+        ((TextView) findViewById(R.id.edit_search_menu)).addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable text) {
+                if (menuAdapter != null) menuAdapter.setSearchText(text.toString());
+            }
+        });
+
+        // Leaving with items that were never sent would silently lose them
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (pendingOrderItems.isEmpty()) {
+                    finish();
+                    return;
+                }
+                new MaterialAlertDialogBuilder(OrderTakingActivity.this)
+                        .setTitle("Send the new items?")
+                        .setMessage(pendingCount() + " item(s) have not been sent to the kitchen yet.")
+                        .setPositiveButton("Send now", (d, w) -> sendOrderToFirestore())
+                        .setNegativeButton("Throw away", (d, w) -> finish())
+                        .setNeutralButton("Stay here", null)
+                        .show();
+            }
+        });
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_order_taking, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull android.view.MenuItem item) {
+        if (item.getItemId() == R.id.action_receipts) {
+            Intent historyIntent = new Intent(this, HistoryReceiptActivity.class);
             historyIntent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
             historyIntent.putExtra(EXTRA_TABLE_ID, tableId);
             startActivity(historyIntent);
-        });
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private int pendingCount() {
+        int count = 0;
+        for (PendingOrderItemData item : pendingOrderItems.values()) count += item.getQuantity();
+        return count;
     }
 
     /**
@@ -206,6 +258,8 @@ public class OrderTakingActivity extends AppCompatActivity
             // First time setup
             menuAdapter = new MenuItemAdapter(options);
             menuAdapter.setOnItemQuantityChangeListener(this);
+            menuAdapter.setOnDataChangedListener(() ->
+                    showEmptyState(recyclerViewMenuForOrder, textViewMenuEmpty, menuAdapter.getVisibleCount() == 0));
             recyclerViewMenuForOrder.setAdapter(menuAdapter);
             recyclerViewMenuForOrder.setItemAnimator(null);
         } else {
@@ -268,7 +322,19 @@ public class OrderTakingActivity extends AppCompatActivity
     }
 
     private void updateTableInfoDisplay() {
-        textViewTableInfo.setText("Table: " + tableNumber + " - Total: €" + String.format("%.2f", temporaryOrderTotal));
+        textViewTableInfo.setText(getString(R.string.order_bill_total, tableNumber, currentTableTotalPrice));
+        int count = pendingCount();
+        if (count == 0) {
+            textViewPending.setText(R.string.order_nothing_new);
+            textViewPending.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+            buttonSendOrder.setText(R.string.order_send);
+        } else {
+            double pendingTotal = Money.round(temporaryOrderTotal - currentTableTotalPrice);
+            textViewPending.setText(getString(R.string.order_new_items, count, pendingTotal));
+            textViewPending.setTextColor(ContextCompat.getColor(this, R.color.warning));
+            buttonSendOrder.setText(getString(R.string.order_send) + " (" + count + ")");
+        }
+        buttonSendOrder.setEnabled(count > 0);
     }
 
     // --- Interface Implementations ---
@@ -434,7 +500,7 @@ public class OrderTakingActivity extends AppCompatActivity
             return null;
 
         }).addOnSuccessListener(aVoid -> {
-            Toast.makeText(this, "Order Sent!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Sent to the kitchen.", Toast.LENGTH_SHORT).show();
 
             // Clear local UI state
             pendingOrderItems.clear();
@@ -457,7 +523,7 @@ public class OrderTakingActivity extends AppCompatActivity
 
     private void showLoading(boolean show) {
         progressBarLoading.setVisibility(show ? View.VISIBLE : View.GONE);
-        buttonSendOrder.setEnabled(!show);
+        buttonSendOrder.setEnabled(!show && !pendingOrderItems.isEmpty());
         buttonSummaryOrder.setEnabled(!show);
     }
 }

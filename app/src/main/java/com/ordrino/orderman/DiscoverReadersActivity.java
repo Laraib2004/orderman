@@ -43,7 +43,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 
-public class DiscoverReadersActivity extends AppCompatActivity {
+public class DiscoverReadersActivity extends BaseActivity {
     public static final String TAG = "DISCOVEREADER";
     private Cancelable discoverCancelable;
     private boolean isDiscovering = false;

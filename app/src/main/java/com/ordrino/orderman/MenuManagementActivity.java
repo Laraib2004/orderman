@@ -6,6 +6,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -22,7 +23,7 @@ import java.util.Set;
 import java.util.List;
 
 // Implement the new category click listener interface
-public class MenuManagementActivity extends AppCompatActivity implements CategoryFilterAdapter.OnCategoryClickListener {
+public class MenuManagementActivity extends BaseActivity implements CategoryFilterAdapter.OnCategoryClickListener {
 
     private static final String TAG = "MenuManagementActivity";
 
@@ -57,7 +58,7 @@ public class MenuManagementActivity extends AppCompatActivity implements Categor
             return;
         }
 
-        FloatingActionButton buttonAddMenuItem = findViewById(R.id.button_add_menu_item);
+        View buttonAddMenuItem = findViewById(R.id.button_add_menu_item);
         buttonAddMenuItem.setOnClickListener(v -> {
             Log.d(TAG, "Add Menu Item button clicked.");
             Intent intent = new Intent(MenuManagementActivity.this, AddEditMenuItemActivity.class);
@@ -127,6 +128,8 @@ public class MenuManagementActivity extends AppCompatActivity implements Categor
 
         adapter = new MenuManagementItemAdapter(options); // Create NEW adapter with the (potentially filtered) query
 
+        adapter.setOnDataChangedListener(() -> showEmptyState(recyclerViewMenu,
+                findViewById(R.id.text_menu_empty), adapter.getItemCount() == 0 && currentSelectedCategories.isEmpty()));
         adapter.setOnItemClickListener((menuItem, position) -> {
             Log.d(TAG, "Item clicked: " + menuItem.getName() + " at position: " + position);
             Intent intent = new Intent(MenuManagementActivity.this, AddEditMenuItemActivity.class);

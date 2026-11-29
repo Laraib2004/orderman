@@ -60,11 +60,13 @@ public class MenuManagementItemAdapter extends FirestoreRecyclerAdapter<MenuItem
                 ", ID: " + model.getId());
 
         holder.textViewName.setText(model.getName());
-        holder.textViewDescription.setText(model.getDescription());
-        holder.textViewPrice.setText(String.format("€%.2f", model.getPrice()));
-        holder.textViewCategory.setText(model.getCategory());
-        holder.textViewType.setText(model.getType());
-        holder.textViewAvailable.setText(model.isAvailable() ? "Available" : "Not Available");
+        String description = model.getDescription();
+        holder.textViewDescription.setText(description);
+        holder.textViewDescription.setVisibility(description == null || description.isEmpty() ? View.GONE : View.VISIBLE);
+        String vat = model.getVatRate() != null ? " · VAT " + VatRate.normalize(model.getVatRate()) + "%" : "";
+        holder.textViewPrice.setText(String.format("€%.2f", model.getPrice()) + vat);
+        holder.textViewCategory.setText(model.getCategory() + " · " + model.getType());
+        holder.textViewAvailable.setVisibility(model.isAvailable() ? View.GONE : View.VISIBLE);
     }
 
     /**
@@ -93,6 +95,19 @@ public class MenuManagementItemAdapter extends FirestoreRecyclerAdapter<MenuItem
      * Sets the click listener for items in the RecyclerView.
      * @param listener The listener to set.
      */
+    private Runnable onDataChanged;
+
+    /** Called whenever the list was (re)loaded, e.g. to show the "menu is empty" message. */
+    public void setOnDataChangedListener(Runnable onDataChanged) {
+        this.onDataChanged = onDataChanged;
+    }
+
+    @Override
+    public void onDataChanged() {
+        super.onDataChanged();
+        if (onDataChanged != null) onDataChanged.run();
+    }
+
     public void setOnItemClickListener(OnItemClickListener listener) {
         this.listener = listener;
     }
@@ -105,7 +120,6 @@ public class MenuManagementItemAdapter extends FirestoreRecyclerAdapter<MenuItem
         TextView textViewDescription;
         TextView textViewPrice;
         TextView textViewCategory;
-        TextView textViewType;
         TextView textViewAvailable;
 
         /**
@@ -118,7 +132,6 @@ public class MenuManagementItemAdapter extends FirestoreRecyclerAdapter<MenuItem
             textViewDescription = itemView.findViewById(R.id.text_view_description);
             textViewPrice = itemView.findViewById(R.id.text_view_price);
             textViewCategory = itemView.findViewById(R.id.text_view_category);
-            textViewType = itemView.findViewById(R.id.text_view_type);
             textViewAvailable = itemView.findViewById(R.id.text_view_available);
 
             // Set up the click listener for the entire item view

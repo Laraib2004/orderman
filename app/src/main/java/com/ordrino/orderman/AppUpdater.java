@@ -8,6 +8,7 @@ import android.os.Environment;
 import android.util.Log;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -49,8 +50,14 @@ public class AppUpdater {
 
                     if (latestVersion > currentVersionCode &&
                             downloadUrl != null &&
-                            !downloadUrl.isEmpty()) {
-
+                            downloadUrl.startsWith("https://")) {
+                        // Optional checksum of the APK; DownloadReceiver refuses to install a
+                        // file that doesn't match it
+                        String sha256 = document.getString("apk_sha256");
+                        activity.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
+                                .edit()
+                                .putString("apk_sha256", sha256 != null ? sha256.trim().toLowerCase() : null)
+                                .apply();
                         showUpdateDialog(downloadUrl);
                     }
 
@@ -65,9 +72,9 @@ public class AppUpdater {
         if (activity.isFinishing() || activity.isDestroyed()) return;
 
         try {
-            new AlertDialog.Builder(activity)
-                    .setTitle("New Update Available")
-                    .setMessage("A new version of Ordrino is ready. Please update now.")
+            new MaterialAlertDialogBuilder(activity)
+                    .setTitle("Update available")
+                    .setMessage("A new version of Ordrino is ready. Tap \"Update\", then \"Install\" when Android asks.")
                     .setCancelable(false)
                     .setPositiveButton("Update",
                             (dialog, which) -> downloadApk(url))

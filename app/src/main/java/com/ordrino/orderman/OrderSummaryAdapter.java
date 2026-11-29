@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import com.firebase.ui.firestore.FirestoreRecyclerAdapter;
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
+import com.google.android.material.card.MaterialCardView;
 import com.google.firebase.firestore.DocumentSnapshot;
 
 import java.util.HashMap;
@@ -44,16 +45,21 @@ public class OrderSummaryAdapter extends FirestoreRecyclerAdapter<OrderItem, Ord
 
     @Override
     protected void onBindViewHolder(@NonNull OrderItemHolder holder, int position, @NonNull OrderItem model) {
-        holder.textViewName.setText(model.getName());
-        holder.textViewQuantity.setText(String.valueOf(model.getQuantity()));
+        holder.textViewName.setText(model.getQuantity() + " × " + model.getName());
+        holder.textViewQuantity.setText("On the bill: " + model.getQuantity());
         holder.textViewPrice.setText(String.format("€%.2f", model.getPrice() * model.getQuantity()));
 
         // --- SELECTION LOGIC ---
         final int currentTotalQuantity = model.getQuantity();
         final int currentSelectedQuantity = itemsToPay.getOrDefault(model.getId(), 0);
 
-        // Update the selection display: e.g., "2 / 5"
-        holder.textViewSelectedQuantity.setText(currentSelectedQuantity + " / " + currentTotalQuantity);
+        // "1 of 2" units of this line are being paid now
+        holder.textViewSelectedQuantity.setText(currentSelectedQuantity + " of " + currentTotalQuantity);
+        holder.buttonSelectionDecrement.setEnabled(currentSelectedQuantity > 0);
+        holder.buttonSelectionIncrement.setEnabled(currentSelectedQuantity < currentTotalQuantity);
+        // Lines that are (partly) being paid get a green frame
+        holder.card.setStrokeWidth(currentSelectedQuantity > 0
+                ? Math.round(3 * holder.itemView.getResources().getDisplayMetrics().density) : 0);
 
         holder.buttonSelectionIncrement.setOnClickListener(v -> {
             // Only allow increment if selected quantity is less than total quantity
@@ -125,6 +131,26 @@ public class OrderSummaryAdapter extends FirestoreRecyclerAdapter<OrderItem, Ord
         return itemsToPay;
     }
 
+    /** "Select everything": the whole remaining bill is paid now. */
+    public void selectAllForPayment() {
+        itemsToPay.clear();
+        for (int i = 0; i < getItemCount(); i++) {
+            OrderItem item = getItem(i);
+            if (item.getQuantity() > 0) itemsToPay.put(item.getId(), item.getQuantity());
+        }
+        notifyDataSetChanged();
+    }
+
+    /** True when every unit on the bill is already selected for payment. */
+    public boolean isEverythingSelected() {
+        if (getItemCount() == 0) return false;
+        for (int i = 0; i < getItemCount(); i++) {
+            OrderItem item = getItem(i);
+            if (itemsToPay.getOrDefault(item.getId(), 0) < item.getQuantity()) return false;
+        }
+        return true;
+    }
+
     // This method handles the logic for the "Select All" checkbox
     public void selectAll(boolean isChecked) {
         selectedItems.clear(); // First, clear the map
@@ -162,18 +188,20 @@ public class OrderSummaryAdapter extends FirestoreRecyclerAdapter<OrderItem, Ord
     }
 
     class OrderItemHolder extends RecyclerView.ViewHolder {
+        MaterialCardView card;
         TextView textViewName;
         TextView textViewQuantity;
         TextView textViewPrice;
-        ImageButton buttonIncrement;
-        ImageButton buttonDecrement;
-        ImageButton buttonRemove;
-        ImageButton buttonSelectionIncrement;
-        ImageButton buttonSelectionDecrement;
+        View buttonIncrement;
+        View buttonDecrement;
+        View buttonRemove;
+        View buttonSelectionIncrement;
+        View buttonSelectionDecrement;
         TextView textViewSelectedQuantity;
 
         public OrderItemHolder(@NonNull View itemView) {
             super(itemView);
+            card = itemView.findViewById(R.id.bill_item_card);
             textViewName = itemView.findViewById(R.id.text_view_order_item_name);
             textViewQuantity = itemView.findViewById(R.id.text_view_order_item_quantity);
             textViewPrice = itemView.findViewById(R.id.text_view_order_item_price);

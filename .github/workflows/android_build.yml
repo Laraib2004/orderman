@@ -1,49 +1,97 @@
-name: Build & Sign Android APK
+name: Android CI
 
+# Every pull request and push is tested. Only pushes to main produce a signed release APK.
 on:
+  pull_request:
   push:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
-
     steps:
-    # 1. Checkout the code
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    # 2. Set up Java environment
-    - name: set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-        cache: gradle
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-    # 3. Grant execute permission for gradlew
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+      - uses: gradle/actions/setup-gradle@v4
 
-    # 4. Build the Release APK
-    - name: Build Release APK
-      run: ./gradlew assembleRelease
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
 
-    # 5. Sign the APK (Fixed)
-    - name: Sign App
-      id: sign_app
-      uses: ilharp/sign-android-release@v1
-      with:
-        releaseDir: app/build/outputs/apk/release
-        signingKey: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        keyAlias: ${{ secrets.KEY_ALIAS }}
-        keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
-        keyPassword: ${{ secrets.KEY_PASSWORD }}
-        buildToolsVersion: 34.0.0  
-      
-    # 6. Upload the Signed APK to GitHub
-    - name: Upload Signed APK
-      uses: actions/upload-artifact@v4
-      with:
-        name: ordrino-release-signed
-        path: ${{ steps.sign_app.outputs.signedFile }}
-        compression-level: 0
+      - name: Lint
+        run: ./gradlew lintDebug
+
+      - name: Debug build
+        run: ./gradlew assembleDebug
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The keystore never touches the repository: it is decoded from a secret into the
+      # runner's temp folder and used by Gradle (see signingConfigs in app/build.gradle).
+      - name: Decode keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Must keep growing: devices only offer an update with a higher version code
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew assembleRelease
+
+      - name: Checksum for the in-app updater
+        run: |
+          cd app/build/outputs/apk/release
+          mv app-release.apk "ordrino-${{ github.run_number }}.apk"
+          sha256sum "ordrino-${{ github.run_number }}.apk" | tee "ordrino-${{ github.run_number }}.apk.sha256"
+          echo "Set config/app_update: version_code=${{ github.run_number }}, apk_sha256=$(cut -d' ' -f1 ordrino-*.sha256)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ordrino-release-signed
+          path: |
+            app/build/outputs/apk/release/ordrino-*.apk
+            app/build/outputs/apk/release/ordrino-*.apk.sha256
+          compression-level: 0
