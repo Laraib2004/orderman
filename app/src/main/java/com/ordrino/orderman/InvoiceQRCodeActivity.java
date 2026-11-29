@@ -60,9 +60,11 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
 
         // Initially disable button while we load data
         buttonStorno.setEnabled(false);
+        buttonStorno.setOnClickListener(v -> showStornoConfirmationDialog());
 
         // 1. Check Extras
-        if (getIntent().hasExtra(EXTRA_INVOICE_PDF_URL) && getIntent().hasExtra(EXTRA_RESTAURANT_ID)) {
+        String url = getIntent().getStringExtra(EXTRA_INVOICE_PDF_URL);
+        if (url != null && !url.isEmpty() && getIntent().hasExtra(EXTRA_RESTAURANT_ID)) {
             invoiceUrl = getIntent().getStringExtra(EXTRA_INVOICE_PDF_URL);
             restaurantId = getIntent().getStringExtra(EXTRA_RESTAURANT_ID);
 
@@ -91,6 +93,7 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
                 checkReceiptStatus();
             } else {
                 Log.w(TAG, "No Table ID provided, cannot check/update void status in Firestore.");
+                updateStornoButtonState(false);
             }
 
         } else {
@@ -106,11 +109,10 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
                 .addOnSuccessListener(documentSnapshot -> {
                     if (documentSnapshot.exists()) {
                         backendUrl = documentSnapshot.getString("api_domain");
-                        if (backendUrl != null && !backendUrl.isEmpty()) {
-                            tokenProvider = new CustomConnectionTokenProvider(restaurantId, backendUrl);
-                            // Only enable if we haven't already determined it's voided
-                            // (We'll handle the final enable state in checkReceiptStatus)
+                        if (backendUrl == null || backendUrl.isEmpty()) {
+                            backendUrl = CustomConnectionTokenProvider.DEFAULT_BACKEND_URL;
                         }
+                        tokenProvider = new CustomConnectionTokenProvider(restaurantId, backendUrl);
                     }
                 });
     }
@@ -135,16 +137,12 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
                             // Field doesn't exist -> Create it (default: false)
                             currentReceiptDocRef.update("voided", false);
                             updateStornoButtonState(false);
-                            // 2. Setup Storno Button Logic
-                            buttonStorno.setOnClickListener(v -> showStornoConfirmationDialog());
                         } else if (isVoided) {
                             // Already voided -> Lock UI
                             updateStornoButtonState(true);
                         } else {
                             // Not voided -> Enable UI
                             updateStornoButtonState(false);
-                            // 2. Setup Storno Button Logic
-                            buttonStorno.setOnClickListener(v -> showStornoConfirmationDialog());
                         }
                     } else {
                         Log.w(TAG, "Receipt document not found in Firestore.");
@@ -153,7 +151,11 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
                         updateStornoButtonState(false);
                     }
                 })
-                .addOnFailureListener(e -> Log.e(TAG, "Error checking receipt status", e));
+                .addOnFailureListener(e -> {
+                    // Offline etc.: still allow a storno, the backend is the source of truth
+                    Log.e(TAG, "Error checking receipt status", e);
+                    updateStornoButtonState(false);
+                });
     }
 
     private void updateStornoButtonState(boolean isVoided) {
@@ -172,7 +174,7 @@ public class InvoiceQRCodeActivity extends AppCompatActivity {
             BarcodeEncoder barcodeEncoder = new BarcodeEncoder();
             Bitmap bitmap = barcodeEncoder.encodeBitmap(url, BarcodeFormat.QR_CODE, 600, 600);
             qrImageView.setImageBitmap(bitmap);
-        } catch (WriterException e) {
+        } catch (WriterException | IllegalArgumentException e) {
             e.printStackTrace();
         }
     }

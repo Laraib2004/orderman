@@ -94,14 +94,23 @@ public class OrderSummaryAdapter extends FirestoreRecyclerAdapter<OrderItem, Ord
     public void onDataChanged() {
         super.onDataChanged();
         Map<String, OrderItem> updatedSelectedItems = new HashMap<>();
+        Map<String, Integer> updatedItemsToPay = new HashMap<>();
         for (int i = 0; i < getItemCount(); i++) {
             DocumentSnapshot snapshot = getSnapshots().getSnapshot(i);
             String docId = snapshot.getId();
             if (selectedItems.containsKey(docId)) {
                 updatedSelectedItems.put(docId, selectedItems.get(docId));
             }
+            // Keep the "x / y" payment selection within the quantity still on the bill
+            Integer selected = itemsToPay.get(docId);
+            if (selected != null) {
+                int stillOnBill = Math.min(selected, getItem(i).getQuantity());
+                if (stillOnBill > 0) updatedItemsToPay.put(docId, stillOnBill);
+            }
         }
         selectedItems = updatedSelectedItems;
+        itemsToPay.clear();
+        itemsToPay.putAll(updatedItemsToPay);
         if (selectionListener != null) {
             selectionListener.onSelectionChanged(selectedItems.size(), getItemCount());
         }

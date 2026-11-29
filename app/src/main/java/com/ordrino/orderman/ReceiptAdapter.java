@@ -38,7 +38,8 @@ public class ReceiptAdapter extends RecyclerView.Adapter<ReceiptAdapter.ReceiptV
         Receipt currentReceipt = receiptList.get(position);
 
         // Use the correct IDs from your XML to set the text
-        holder.textViewInfo.setText("Receipt " + (getItemCount() - position));
+        String label = "Receipt " + (getItemCount() - position);
+        holder.textViewInfo.setText(currentReceipt.isVoided() ? label + " (VOIDED)" : label);
 
         // Format and set the timestamp
         Date timestamp = currentReceipt.getTimestamp();

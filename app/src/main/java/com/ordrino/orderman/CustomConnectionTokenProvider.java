@@ -16,6 +16,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -45,51 +46,97 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
      */
     public CustomConnectionTokenProvider(String restaurantId, String backendUrl) {
         this.restaurantId = restaurantId;
+        // api_domain is read asynchronously by callers and may still be null (or unset for a tenant)
+        if (backendUrl == null || backendUrl.trim().isEmpty()) {
+            backendUrl = DEFAULT_BACKEND_URL;
+        }
+        backendUrl = backendUrl.trim();
         // Ensure URL doesn't end with slash to avoid double slashes
         this.backendUrl = backendUrl.endsWith("/") ? backendUrl.substring(0, backendUrl.length() - 1) : backendUrl;
+    }
+
+    public static final String DEFAULT_BACKEND_URL = "https://ordrino-backend.onrender.com";
+
+    // Render's free tier needs a while to wake up, and fiscalization polls A-Cube for up to ~15s.
+    private static final int CONNECT_TIMEOUT_MS = 30_000;
+    private static final int READ_TIMEOUT_MS = 90_000;
+
+    private HttpURLConnection openPost(String path) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(backendUrl + path).openConnection();
+        conn.setRequestMethod("POST");
+        conn.setRequestProperty("Content-Type", "application/json");
+        conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        conn.setReadTimeout(READ_TIMEOUT_MS);
+        conn.setDoOutput(true);
+        return conn;
+    }
+
+    private static void writeBody(HttpURLConnection conn, JSONObject body) throws Exception {
+        try (OutputStream os = conn.getOutputStream()) {
+            os.write(body.toString().getBytes("UTF-8"));
+        }
+    }
+
+    // Reads the response body; on HTTP errors throws with the backend's own error message
+    // so staff see e.g. "Product "Espresso" not found in Stripe" instead of "HTTP 500".
+    private static JSONObject readJson(HttpURLConnection conn) throws Exception {
+        int responseCode = conn.getResponseCode();
+        boolean failed = responseCode >= 400;
+        InputStream stream = failed ? conn.getErrorStream() : conn.getInputStream();
+        StringBuilder response = new StringBuilder();
+        if (stream != null) {
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+                String line;
+                while ((line = in.readLine()) != null) response.append(line);
+            }
+        }
+        if (failed) {
+            String message = "Backend error " + responseCode;
+            try {
+                JSONObject err = new JSONObject(response.toString());
+                String detail = optText(err, "details");
+                if (detail.isEmpty()) detail = optText(err, "message");
+                String error = optText(err, "error");
+                if (!error.isEmpty()) message = error;
+                if (!detail.isEmpty()) message += ": " + detail;
+            } catch (Exception ignored) {
+                // Non-JSON error page (e.g. Render while booting) - keep the status code message
+            }
+            throw new Exception(message);
+        }
+        return new JSONObject(response.toString());
+    }
+
+    // org.json returns the string "null" for JSON nulls; treat that as missing.
+    private static String optText(JSONObject json, String key) {
+        if (json.isNull(key)) return "";
+        return json.optString(key, "");
+    }
+
+    // Pulls a readable reason out of a payment response whose fiscal receipt was not issued.
+    private static String fiscalErrorOf(JSONObject response) {
+        String error = optText(response, "fiscal_error");
+        JSONObject fiscal = response.optJSONObject("fiscal_receipt");
+        if (error.isEmpty() && fiscal != null) error = optText(fiscal, "error");
+        return error.isEmpty() ? "unknown error" : error;
     }
 
     @Override
     public void fetchConnectionToken(final ConnectionTokenCallback callback) {
         executor.execute(() -> {
             try {
-                // 1. Use Dynamic URL
-                URL url = new URL(backendUrl + "/connection_token");
+                HttpURLConnection conn = openPost("/connection_token");
 
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setDoOutput(true);
-
-                // 2. Send restaurant_id in the body (Required by your updated Backend)
+                // Send restaurant_id in the body (Required by your updated Backend)
                 JSONObject body = new JSONObject();
                 body.put("restaurant_id", restaurantId);
+                writeBody(conn, body);
 
-                OutputStream os = conn.getOutputStream();
-                os.write(body.toString().getBytes("UTF-8"));
-                os.flush();
-                os.close();
-
-                // 3. Read Response
-                int responseCode = conn.getResponseCode();
-                if (responseCode >= 400) {
-                    throw new Exception("Backend Error: " + responseCode);
-                }
-
-                BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder response = new StringBuilder();
-                String inputLine;
-
-                while ((inputLine = in.readLine()) != null) {
-                    response.append(inputLine);
-                }
-                in.close();
-
-                JSONObject jsonResponse = new JSONObject(response.toString());
+                JSONObject jsonResponse = readJson(conn);
 
                 // Safety check
                 if (!jsonResponse.has("secret")) {
-                    throw new Exception("Invalid response: " + response.toString());
+                    throw new Exception("Invalid response: " + jsonResponse);
                 }
 
                 String secret = jsonResponse.getString("secret");
@@ -109,32 +156,14 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     public void createPaymentIntent(String restaurantId, int amount, CreateIntentCallback callback) {
         executor.execute(() -> {
             try {
-                URL url = new URL(backendUrl + "/create_payment_intent");
-
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setDoOutput(true);
+                HttpURLConnection conn = openPost("/create_payment_intent");
 
                 JSONObject body = new JSONObject();
                 body.put("amount", amount);
                 body.put("restaurant_id", restaurantId);
+                writeBody(conn, body);
 
-                OutputStream os = conn.getOutputStream();
-                os.write(body.toString().getBytes("UTF-8"));
-                os.flush();
-                os.close();
-
-                BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder response = new StringBuilder();
-                String inputLine;
-
-                while ((inputLine = in.readLine()) != null) {
-                    response.append(inputLine);
-                }
-                in.close();
-
-                JSONObject jsonResponse = new JSONObject(response.toString());
+                JSONObject jsonResponse = readJson(conn);
                 String clientSecret = jsonResponse.getString("client_secret");
 
                 mainHandler.post(() -> callback.onSuccess(clientSecret));
@@ -155,78 +184,65 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
         restaurantDocRef = db.collection("restaurants").document(restaurantId);
 
         restaurantDocRef.get().addOnCompleteListener(task -> {
-            if (task.isSuccessful()) {
-                DocumentSnapshot document = task.getResult();
-                if (document.exists()) {
-                    String address = document.getString("address");
-                    String city = document.getString("city");
-                    String country = document.getString("country");
-                    String name = document.getString("name");
-                    String province = document.getString("province");
-                    String recipientCode = document.getString("recipient_code");
-                    String vatNumber = document.getString("vat_number");
-
-                    // We don't really need GeoPoint here, removed for brevity
-
-                    itemsOrderedRef.get().addOnSuccessListener(querySnapshot -> {
-                        executor.execute(() -> {
-                            try {
-                                URL url = new URL(backendUrl + "/capture_payment_intent");
-
-                                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                                conn.setRequestMethod("POST");
-                                conn.setRequestProperty("Content-Type", "application/json");
-                                conn.setDoOutput(true);
-
-                                JSONObject body = new JSONObject();
-                                body.put("tip_amount_cents", tip);
-                                body.put("subtotal_amount_cents", subTotal);
-                                body.put("payment_intent_id", paymentIntentId);
-                                body.put("business_address", address);
-                                body.put("business_city", city);
-                                body.put("business_country", country);
-                                body.put("business_name", name);
-                                body.put("province", province);
-                                body.put("recipient_code", recipientCode);
-                                body.put("business_vat", vatNumber);
-                                body.put("restaurant_id", restaurantId);
-                                body.put("backendUrl", backendUrl);
-
-                                JSONArray itemsArray = new JSONArray();
-                                for (OrderItem item : selectedOrderItems) {
-                                    JSONObject itemJson = new JSONObject();
-                                    itemJson.put("name", item.getName());
-                                    itemJson.put("quantity", item.getQuantity());
-                                    itemJson.put("unit_price", (int) (item.getPrice()*100));
-                                    itemsArray.put(itemJson);
-                                }
-                                body.put("items", itemsArray);
-
-                                OutputStream os = conn.getOutputStream();
-                                os.write(body.toString().getBytes("UTF-8"));
-                                os.flush();
-                                os.close();
-
-                                BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                                StringBuilder response = new StringBuilder();
-                                String inputLine;
-                                while ((inputLine = in.readLine()) != null) response.append(inputLine);
-                                in.close();
-
-                                JSONObject jsonResponse = new JSONObject(response.toString());
-                                String status = jsonResponse.optString("status", "unknown");
-                                String invoiceUrl = jsonResponse.optString("hosted_invoice_url", "");
-                                String invoicePdfUrl = jsonResponse.optString("invoice_pdf", "");
-
-                                mainHandler.post(() -> callback.onSuccess(status, invoiceUrl, invoicePdfUrl));
-
-                            } catch (Exception e) {
-                                mainHandler.post(() -> callback.onFailure(e));
-                            }
-                        });
-                    });
-                }
+            // The card is already authorised here, so never leave the caller waiting silently.
+            if (!task.isSuccessful() || !task.getResult().exists()) {
+                callback.onFailure(task.getException() != null ? task.getException()
+                        : new Exception("Restaurant settings not found"));
+                return;
             }
+            DocumentSnapshot document = task.getResult();
+            String address = document.getString("address");
+            String city = document.getString("city");
+            String country = document.getString("country");
+            String name = document.getString("name");
+            String province = document.getString("province");
+            String recipientCode = document.getString("recipient_code");
+            String vatNumber = document.getString("vat_number");
+
+            // We don't really need GeoPoint here, removed for brevity
+
+            executor.execute(() -> {
+                try {
+                    HttpURLConnection conn = openPost("/capture_payment_intent");
+
+                    JSONObject body = new JSONObject();
+                    body.put("tip_amount_cents", tip);
+                    body.put("subtotal_amount_cents", subTotal);
+                    body.put("payment_intent_id", paymentIntentId);
+                    body.put("business_address", address);
+                    body.put("business_city", city);
+                    body.put("business_country", country);
+                    body.put("business_name", name);
+                    body.put("province", province);
+                    body.put("recipient_code", recipientCode);
+                    body.put("business_vat", vatNumber);
+                    body.put("restaurant_id", restaurantId);
+                    body.put("backendUrl", backendUrl);
+
+                    JSONArray itemsArray = new JSONArray();
+                    for (OrderItem item : selectedOrderItems) {
+                        JSONObject itemJson = new JSONObject();
+                        itemJson.put("name", item.getName());
+                        itemJson.put("quantity", item.getQuantity());
+                        itemJson.put("unit_price", Money.toCents(item.getPrice()));
+                        itemsArray.put(itemJson);
+                    }
+                    body.put("items", itemsArray);
+                    writeBody(conn, body);
+
+                    // A 200 means the card was captured; the fiscal receipt may still have failed.
+                    JSONObject jsonResponse = readJson(conn);
+                    String status = jsonResponse.optString("stripe_status", "unknown");
+                    String invoiceUrl = optText(jsonResponse, "hosted_invoice_url");
+                    String invoicePdfUrl = optText(jsonResponse, "invoice_pdf");
+                    String fiscalError = fiscalErrorOf(jsonResponse);
+
+                    mainHandler.post(() -> callback.onSuccess(status, invoiceUrl, invoicePdfUrl, fiscalError));
+
+                } catch (Exception e) {
+                    mainHandler.post(() -> callback.onFailure(e));
+                }
+            });
         });
     }
 
@@ -235,11 +251,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
           List<OrderItem> items, String description, CreateCashCallback callback) {
         executor.execute(() -> {
             try {
-                URL url = new URL(backendUrl + "/cash_payment");
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setDoOutput(true);
+                HttpURLConnection conn = openPost("/cash_payment");
 
                 JSONObject body = new JSONObject();
                 body.put("tip_amount_cents", tip);
@@ -261,27 +273,19 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                     JSONObject itemJson = new JSONObject();
                     itemJson.put("name", item.getName());
                     itemJson.put("quantity", item.getQuantity());
-                    itemJson.put("unit_price", (int) (item.getPrice()*100)); // In cents
+                    itemJson.put("unit_price", Money.toCents(item.getPrice())); // In cents
                     itemsArray.put(itemJson);
                 }
                 body.put("items", itemsArray);
+                writeBody(conn, body);
 
-                OutputStream os = conn.getOutputStream();
-                os.write(body.toString().getBytes("UTF-8"));
-                os.flush();
-                os.close();
+                // A 200 means the cash sale is booked in Stripe; the fiscal receipt may still have failed.
+                JSONObject jsonResponse = readJson(conn);
+                String invoiceUrl = optText(jsonResponse, "hosted_invoice_url");
+                String invoicePdf = optText(jsonResponse, "invoice_pdf");
+                String fiscalError = fiscalErrorOf(jsonResponse);
 
-                BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder response = new StringBuilder();
-                String inputLine;
-                while ((inputLine = in.readLine()) != null) response.append(inputLine);
-                in.close();
-
-                JSONObject jsonResponse = new JSONObject(response.toString());
-                String invoiceUrl = jsonResponse.getString("hosted_invoice_url");
-                String invoicePdf = jsonResponse.getString("invoice_pdf");
-
-                mainHandler.post(() -> callback.onSuccess(invoiceUrl, invoicePdf));
+                mainHandler.post(() -> callback.onSuccess(invoiceUrl, invoicePdf, fiscalError));
 
             } catch (Exception e) {
                 mainHandler.post(() -> callback.onFailure(e));
@@ -293,45 +297,15 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     public void voidReceipt(String receiptUuid, String restaurantId, VoidReceiptCallback callback) {
         executor.execute(() -> {
             try {
-                URL url = new URL(backendUrl + "/void_receipt");
-
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setDoOutput(true);
+                HttpURLConnection conn = openPost("/void_receipt");
 
                 // Prepare JSON Body
                 JSONObject body = new JSONObject();
                 body.put("receipt_uuid", receiptUuid);
                 body.put("restaurant_id", restaurantId);
+                writeBody(conn, body);
 
-                // Send Request
-                OutputStream os = conn.getOutputStream();
-                os.write(body.toString().getBytes("UTF-8"));
-                os.flush();
-                os.close();
-
-                // Check HTTP Response Code
-                int responseCode = conn.getResponseCode();
-                if (responseCode >= 400) {
-                    // Read error stream for better debugging
-                    BufferedReader errorReader = new BufferedReader(new InputStreamReader(conn.getErrorStream()));
-                    StringBuilder errorResponse = new StringBuilder();
-                    String line;
-                    while ((line = errorReader.readLine()) != null) errorResponse.append(line);
-                    errorReader.close();
-                    throw new Exception("Backend Error (" + responseCode + "): " + errorResponse.toString());
-                }
-
-                // Read Success Response
-                BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder response = new StringBuilder();
-                String inputLine;
-                while ((inputLine = in.readLine()) != null) response.append(inputLine);
-                in.close();
-
-                // Parse JSON
-                JSONObject jsonResponse = new JSONObject(response.toString());
+                JSONObject jsonResponse = readJson(conn);
 
                 if (jsonResponse.getBoolean("success")) {
                     String voidUuid = jsonResponse.optString("void_uuid");
@@ -352,35 +326,20 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     public void createOrupdateProduct(String restaurantId, MenuItem item, boolean create, CreateUpdateProductCallback callback) {
         executor.execute(() -> {
             try {
-                URL url = new URL(backendUrl + "/create-update-product");
-
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setDoOutput(true);
+                HttpURLConnection conn = openPost("/create-update-product");
 
                 JSONObject body = new JSONObject();
                 body.put("create", create);
                 body.put("itemName", item.getName());
-                body.put("unit_amount", (int)(item.getPrice()*100)); // in cents
+                body.put("unit_amount", Money.toCents(item.getPrice())); // in cents
                 body.put("available", item.isAvailable());
                 body.put("description", item.getDescription());
                 body.put("tax_code", item.getTaxCode());
                 body.put("prod_id", item.getProdId());
                 body.put("restaurant_id", restaurantId);
+                writeBody(conn, body);
 
-                OutputStream os = conn.getOutputStream();
-                os.write(body.toString().getBytes("UTF-8"));
-                os.flush();
-                os.close();
-
-                BufferedReader in = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder response = new StringBuilder();
-                String inputLine;
-                while ((inputLine = in.readLine()) != null) response.append(inputLine);
-                in.close();
-
-                JSONObject jsonResponse = new JSONObject(response.toString());
+                JSONObject jsonResponse = readJson(conn);
                 String status = jsonResponse.getString("prodId");
 
                 mainHandler.post(() -> callback.onSuccess(status));
@@ -398,12 +357,14 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     }
 
     public interface CaptureIntentCallback {
-        void onSuccess(String status, String invoiceUrl, String invoicePdf);
+        // invoiceUrl is empty when the card was charged but no fiscal receipt was issued
+        void onSuccess(String status, String invoiceUrl, String invoicePdf, String fiscalError);
         void onFailure(Exception e);
     }
 
     public interface CreateCashCallback {
-        void onSuccess(String hostedInvoiceUrl, String invoicePdfUrl);
+        // hostedInvoiceUrl is empty when the sale was booked but no fiscal receipt was issued
+        void onSuccess(String hostedInvoiceUrl, String invoicePdfUrl, String fiscalError);
         void onFailure(Exception e);
     }
 

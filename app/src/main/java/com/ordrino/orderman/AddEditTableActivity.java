@@ -107,8 +107,15 @@ public class AddEditTableActivity extends AppCompatActivity {
             return;
         }
 
-        int number = Integer.parseInt(numberStr);
-        int capacity = Integer.parseInt(capacityStr);
+        int number;
+        int capacity;
+        try {
+            number = Integer.parseInt(numberStr);
+            capacity = Integer.parseInt(capacityStr);
+        } catch (NumberFormatException e) {
+            Toast.makeText(this, "Table number and capacity must be whole numbers", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         Map<String, Object> tableData = new HashMap<>();
         tableData.put("number", number);
@@ -144,6 +151,7 @@ public class AddEditTableActivity extends AppCompatActivity {
             Log.d(TAG, "Attempting to add new table.");
             // When adding, currentOrderId should probably be null initially
             tableData.put("currentOrderId", null); // <--- Explicitly set currentOrderId to null for new tables
+            tableData.put("totalPrice", 0.0); // Transfers and payments read this field
             tablesRef.add(tableData)
                     .addOnSuccessListener(documentReference -> {
                         Toast.makeText(AddEditTableActivity.this, "Table added", Toast.LENGTH_SHORT).show();

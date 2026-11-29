@@ -416,7 +416,7 @@ public class OrderTakingActivity extends AppCompatActivity
             kitchenOrder.setOrderedItems(allOrderItemsList);
             kitchenOrder.setStatus("New");
             kitchenOrder.setTimestamp(new Date());
-            kitchenOrder.setTotalPrice(newQueueTotal);
+            kitchenOrder.setTotalPrice(Money.round(newQueueTotal));
 
             DocumentReference newOrderQueueRef = db.collection("restaurants")
                     .document(restaurantId)
@@ -427,7 +427,7 @@ public class OrderTakingActivity extends AppCompatActivity
             // 5. Update Table Status
             Map<String, Object> tableUpdates = new HashMap<>();
             tableUpdates.put("status", "Occupied");
-            tableUpdates.put("totalPrice", currentConfirmedTableTotal);
+            tableUpdates.put("totalPrice", Money.round(currentConfirmedTableTotal));
             tableUpdates.put("activeOrderQueueId", newOrderQueueRef.getId());
             transaction.update(tableDocRef, tableUpdates);
 
@@ -443,7 +443,10 @@ public class OrderTakingActivity extends AppCompatActivity
                 menuAdapter.updateItemQuantity(key, 0);
             }
 
-            // Refresh totals from the listener
+            // The table listener may already have delivered the new total while the items were
+            // still pending, which would show them twice in the header.
+            recalculateTemporaryTotal();
+            updateTableInfoDisplay();
             showLoading(false);
 
         }).addOnFailureListener(e -> {

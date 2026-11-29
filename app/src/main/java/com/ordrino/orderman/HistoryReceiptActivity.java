@@ -58,6 +58,7 @@ public class HistoryReceiptActivity extends AppCompatActivity {
             Log.e(TAG, "Restaurant ID or Table ID missing from intent.");
             Toast.makeText(this, "Error: Restaurant ID or Table ID not found.", Toast.LENGTH_LONG).show();
             finish();
+            return;
         }
 
         setupRecyclerView();

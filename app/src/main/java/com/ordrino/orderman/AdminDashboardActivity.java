@@ -28,7 +28,6 @@ public class AdminDashboardActivity extends AppCompatActivity {
         // Retrieve the restaurantId from the Intent
         if (getIntent().hasExtra(LoginActivity.EXTRA_RESTAURANT_ID)) {
             restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
-            Toast.makeText(this, "Admin for Restaurant ID: " + restaurantId, Toast.LENGTH_LONG).show(); // For debugging
         } else {
             // Handle case where restaurantId is missing (e.g., redirect to login or show error)
             Toast.makeText(this, "Error: Restaurant ID not found.", Toast.LENGTH_LONG).show();

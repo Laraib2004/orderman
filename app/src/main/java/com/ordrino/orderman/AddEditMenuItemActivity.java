@@ -199,25 +199,31 @@ public class AddEditMenuItemActivity extends AppCompatActivity {
         String type = spinnerTextType.getSelectedItem().toString();
         boolean available = checkBoxAvailable.isChecked();
         String imageUrl = editTextImageUrl.getText().toString().trim();
-        String taxCode = selectedItemTaxCode.getValue();
+        String taxCode = selectedItemTaxCode != null ? selectedItemTaxCode.getValue() : "";
         CustomConnectionTokenProvider conn = new CustomConnectionTokenProvider(restaurantId, backendUrl);
 
-        if (name.isEmpty() || description.isEmpty() || priceStr.isEmpty() || category.isEmpty() || type.isEmpty() || taxCode.isEmpty()) {
-            Toast.makeText(this, "Please fill all required fields", Toast.LENGTH_SHORT).show();
+        // Description is optional: most menu items ("Espresso", "Coca-Cola") don't need one
+        if (name.isEmpty() || priceStr.isEmpty() || category.isEmpty() || type.isEmpty() || taxCode.isEmpty()) {
+            Toast.makeText(this, "Please fill in name, price, category, type and tax code", Toast.LENGTH_SHORT).show();
             hideProgressBar();
             return;
         }
 
         double price;
         try {
-            price = Double.parseDouble(priceStr);
+            price = Money.round(Money.parse(priceStr));
         } catch (NumberFormatException e) {
-            Toast.makeText(this, "Invalid price format", Toast.LENGTH_SHORT).show();
+            price = -1;
+        }
+        if (price <= 0) {
+            Toast.makeText(this, "Invalid price: " + priceStr, Toast.LENGTH_SHORT).show();
+            hideProgressBar();
             return;
         }
 
         if (menuItemsRef == null) {
             Toast.makeText(this, "Database reference not initialized.", Toast.LENGTH_SHORT).show();
+            hideProgressBar();
             return;
         }
 
@@ -243,7 +249,7 @@ public class AddEditMenuItemActivity extends AppCompatActivity {
 
                 @Override
                 public void onFailure(Exception e) {
-                    Toast.makeText(AddEditMenuItemActivity.this, "Menu Item NOT added", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(AddEditMenuItemActivity.this, "Menu Item NOT added: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     hideProgressBar();
                 }
             });
@@ -279,7 +285,7 @@ public class AddEditMenuItemActivity extends AppCompatActivity {
 
                 @Override
                 public void onFailure(Exception e) {
-                    Toast.makeText(AddEditMenuItemActivity.this, "Menu Item NOT updated", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(AddEditMenuItemActivity.this, "Menu Item NOT updated: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     hideProgressBar();
                 }
             });

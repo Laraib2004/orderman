@@ -86,7 +86,7 @@ public class PaymentActivity extends AppCompatActivity {
 
         // STEP 1: Create PaymentIntent via backend
         CustomConnectionTokenProvider tokenProvider = new CustomConnectionTokenProvider(restaurantId, backendUrl);
-        tokenProvider.createPaymentIntent(restaurantId, (int) (currentTableTotalPrice*100), new CustomConnectionTokenProvider.CreateIntentCallback() {
+        tokenProvider.createPaymentIntent(restaurantId, Money.toCents(currentTableTotalPrice), new CustomConnectionTokenProvider.CreateIntentCallback() {
             @Override
             public void onSuccess(String clientSecret) {
                 Log.d(TAG, "Client secret received: " + clientSecret);
@@ -117,18 +117,15 @@ public class PaymentActivity extends AppCompatActivity {
 
                                                                 // STEP 5: Capture it via backend
                                                                 tokenProvider.capturePaymentIntent(
-                                                                        (int)(tip*100),
-                                                                        (int)(subTotal*100),
+                                                                        Money.toCents(tip),
+                                                                        Money.toCents(subTotal),
                                                                         restaurantId, tableId,
                                                                         selectedItemsList,
                                                                         confirmedIntent.getId(),
                                                                         new CustomConnectionTokenProvider.CaptureIntentCallback() {
                                                                             @Override
-                                                                            public void onSuccess(String status, String invoiceUrl, String invoicePdf) {
+                                                                            public void onSuccess(String status, String invoiceUrl, String invoicePdf, String fiscalError) {
                                                                                 Log.d(TAG, "Payment captured! Status: " + status);
-                                                                                runOnUiThread(() -> {
-                                                                                    Toast.makeText(PaymentActivity.this, "Payment completed!", Toast.LENGTH_LONG).show();
-                                                                                });
 
                                                                                 // **CRUCIAL CHANGE HERE**
                                                                                 // Instead of finalizing the payment here, send the result back to OrderSummaryActivity.
@@ -137,7 +134,16 @@ public class PaymentActivity extends AppCompatActivity {
                                                                                 resultIntent.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
                                                                                 setResult(RESULT_OK, resultIntent);
 
-                                                                                // The rest of the logic remains.
+                                                                                // The card was charged, so the table is paid even if the fiscal receipt failed.
+                                                                                if (invoiceUrl == null || invoiceUrl.isEmpty()) {
+                                                                                    Toast.makeText(PaymentActivity.this,
+                                                                                            "Card charged, but NO fiscal receipt was issued: " + fiscalError
+                                                                                                    + "\nIssue the receipt manually.",
+                                                                                            Toast.LENGTH_LONG).show();
+                                                                                    finish();
+                                                                                    return;
+                                                                                }
+                                                                                Toast.makeText(PaymentActivity.this, "Payment completed!", Toast.LENGTH_LONG).show();
                                                                                 addReceiptToHistory(invoiceUrl, tableId, restaurantId);
                                                                                 Intent qr = new Intent(PaymentActivity.this, InvoiceQRCodeActivity.class);
                                                                                 qr.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
@@ -151,7 +157,7 @@ public class PaymentActivity extends AppCompatActivity {
                                                                             public void onFailure(Exception e) {
                                                                                 Log.e(TAG, "Capture failed: ", e);
                                                                                 runOnUiThread(() -> {
-                                                                                    Toast.makeText(PaymentActivity.this, "Capture failed!", Toast.LENGTH_SHORT).show();
+                                                                                    Toast.makeText(PaymentActivity.this, "Capture failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
                                                                                     // It's a good practice to still finish the activity even on capture failure
                                                                                     // so the user doesn't get stuck.
                                                                                     setResult(RESULT_CANCELED);

@@ -10,6 +10,7 @@ import static com.ordrino.orderman.OrderTakingActivity.EXTRA_TABLE_NUMBER;
 import static com.ordrino.orderman.OrderTakingActivity.EXTRA_TABLE_TOTAL_PRICE;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -108,8 +109,15 @@ public class DiscoverReadersActivity extends AppCompatActivity {
             String[] permissions = {
                     android.Manifest.permission.ACCESS_FINE_LOCATION
             };
+            // Discovery fails without location, so wait for the user's answer first.
             ActivityCompat.requestPermissions(this, permissions, REQUEST_CODE_LOCATION);
+            return;
         }
+        startTerminal();
+    }
+
+    @SuppressLint("MissingPermission")
+    private void startTerminal() {
         // Create your listener object. Override any methods that you want to be notified about
         TerminalListener listener = new TerminalListener() {
             @Override
@@ -134,7 +142,11 @@ public class DiscoverReadersActivity extends AppCompatActivity {
             try {
                 Terminal.initTerminal(getApplicationContext(), logLevel, tokenProvider, listener);
             } catch (TerminalException e) {
-                throw new RuntimeException(e);
+                Log.e(TAG, "Failed to initialise Stripe Terminal", e);
+                Toast.makeText(this, "Card reader could not start: " + e.getErrorMessage(), Toast.LENGTH_LONG).show();
+                setResult(RESULT_CANCELED);
+                finish();
+                return;
             }
         }
 
@@ -164,9 +176,14 @@ public class DiscoverReadersActivity extends AppCompatActivity {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
 
-        if (requestCode == REQUEST_CODE_LOCATION && grantResults.length > 0 &&
-                grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-            throw new RuntimeException("Location services are required to connect to a reader.");
+        if (requestCode != REQUEST_CODE_LOCATION) return;
+
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startTerminal();
+        } else {
+            Toast.makeText(this, "Location permission is required for card payments.", Toast.LENGTH_LONG).show();
+            setResult(RESULT_CANCELED);
+            finish();
         }
     }
 
@@ -174,8 +191,8 @@ public class DiscoverReadersActivity extends AppCompatActivity {
     public void onDiscoverReaders() {
         if (isDiscovering) return;
         isDiscovering = true;
-        // TODO bei production flag auf false
-        TapToPayDiscoveryConfiguration configDiscover = new TapToPayDiscoveryConfiguration(true);
+        // Simulated reader only for debug builds; release builds take real cards.
+        TapToPayDiscoveryConfiguration configDiscover = new TapToPayDiscoveryConfiguration(BuildConfig.DEBUG);
 
 
         discoverCancelable = Terminal.getInstance().discoverReaders(
