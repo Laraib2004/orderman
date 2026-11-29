@@ -6,6 +6,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -29,6 +30,9 @@ public class TableManagementActivity extends AppCompatActivity {
     private CollectionReference tablesRef;
     private String restaurantId;
     private RecyclerView recyclerView;
+    // Waiters share this screen to take orders but must not add or edit tables
+    public static final String EXTRA_CAN_EDIT_TABLES = "EXTRA_CAN_EDIT_TABLES";
+    private boolean canEditTables;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,7 +52,12 @@ public class TableManagementActivity extends AppCompatActivity {
             return;
         }
 
+        canEditTables = getIntent().getBooleanExtra(EXTRA_CAN_EDIT_TABLES, true);
+
         FloatingActionButton buttonAddTable = findViewById(R.id.button_add_table);
+        if (!canEditTables) {
+            buttonAddTable.setVisibility(View.GONE);
+        }
         buttonAddTable.setOnClickListener(v -> {
             Log.d(TAG, "Add Table button clicked.");
             Intent intent = new Intent(TableManagementActivity.this, AddEditTableActivity.class);
@@ -89,6 +98,7 @@ public class TableManagementActivity extends AppCompatActivity {
 
         // Long click for taking orders
         adapter.setOnItemLongClickListener((table, position) -> {
+            if (!canEditTables) return false;
             Log.d(TAG, "Table item clicked for EDIT: " + table.getNumber());
             Intent intent = new Intent(TableManagementActivity.this, AddEditTableActivity.class);
             intent.putExtra("table", table);

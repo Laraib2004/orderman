@@ -1,8 +1,10 @@
 package com.ordrino.orderman;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import android.os.Bundle;
+import android.view.View;
 import android.util.Log;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -11,6 +13,8 @@ import android.widget.Spinner;
 import android.widget.Toast;
 
 import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.HashMap;
@@ -25,6 +29,7 @@ public class AddEditTableActivity extends AppCompatActivity {
     private Spinner spinnerSection;
     private Spinner spinnerStatus;
     private Button buttonSaveTable;
+    private Button buttonDeleteTable;
 
     private FirebaseFirestore db = FirebaseFirestore.getInstance();
     private CollectionReference tablesRef;
@@ -41,6 +46,7 @@ public class AddEditTableActivity extends AppCompatActivity {
         spinnerSection = findViewById(R.id.spinner_table_section);
         spinnerStatus = findViewById(R.id.spinner_table_status);
         buttonSaveTable = findViewById(R.id.button_save_table);
+        buttonDeleteTable = findViewById(R.id.button_delete_table);
 
         // Setup spinner for table status
         ArrayAdapter<CharSequence> adapterStatus = ArrayAdapter.createFromResource(this,
@@ -94,6 +100,10 @@ public class AddEditTableActivity extends AppCompatActivity {
         }
 
         buttonSaveTable.setOnClickListener(v -> saveTable());
+        if (tableId != null) {
+            buttonDeleteTable.setVisibility(View.VISIBLE);
+            buttonDeleteTable.setOnClickListener(v -> confirmDeleteTable());
+        }
     }
 
     private void saveTable() {
@@ -117,6 +127,24 @@ public class AddEditTableActivity extends AppCompatActivity {
             return;
         }
 
+        // Two tables with the same number can't be told apart when ordering or moving items
+        final int tableNumber = number;
+        final int seats = capacity;
+        tablesRef.whereEqualTo("number", number).get()
+                .addOnSuccessListener(existing -> {
+                    for (DocumentSnapshot doc : existing.getDocuments()) {
+                        if (!doc.getId().equals(tableId)) {
+                            Toast.makeText(this, "Table " + tableNumber + " already exists", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                    }
+                    writeTable(tableNumber, seats, section, status);
+                })
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "Error checking tables: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+    }
+
+    private void writeTable(int number, int capacity, String section, String status) {
         Map<String, Object> tableData = new HashMap<>();
         tableData.put("number", number);
         tableData.put("capacity", capacity);
@@ -163,5 +191,35 @@ public class AddEditTableActivity extends AppCompatActivity {
                         Log.e(TAG, "Error adding new table: " + e.getMessage(), e);
                     });
         }
+    }
+
+    private void confirmDeleteTable() {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete Table")
+                .setMessage("Delete this table? This cannot be undone.")
+                .setPositiveButton("Delete", (dialog, which) -> deleteTable())
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void deleteTable() {
+        DocumentReference tableRef = tablesRef.document(tableId);
+        // Only empty tables: an open bill would silently disappear with the table
+        tableRef.collection("currentOrder").limit(1).get()
+                .addOnSuccessListener(openItems -> {
+                    if (!openItems.isEmpty()) {
+                        Toast.makeText(this, "This table still has an open order. Pay or move it first.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    tableRef.delete()
+                            .addOnSuccessListener(aVoid -> {
+                                Toast.makeText(this, "Table deleted", Toast.LENGTH_SHORT).show();
+                                finish();
+                            })
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this, "Error deleting table: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                })
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "Error deleting table: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }
 }

@@ -41,6 +41,7 @@ public class WaiterDashboardActivity extends AppCompatActivity {
             // Waiters would typically go to a screen to see tables and take orders
             Intent intent = new Intent(WaiterDashboardActivity.this, TableManagementActivity.class); // Or a specific WaiterTablesActivity
             intent.putExtra(LoginActivity.EXTRA_RESTAURANT_ID, restaurantId);
+            intent.putExtra(TableManagementActivity.EXTRA_CAN_EDIT_TABLES, false);
             startActivity(intent);
         });
 

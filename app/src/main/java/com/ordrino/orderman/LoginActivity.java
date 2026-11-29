@@ -14,7 +14,10 @@ import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
+import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -94,10 +97,25 @@ public class LoginActivity extends AppCompatActivity {
                     } else {
                         hideProgressBar();
                         Log.w(TAG, "signInWithEmail:failure", task.getException());
-                        Toast.makeText(LoginActivity.this, "Authentication failed: " + task.getException().getMessage(),
-                                Toast.LENGTH_SHORT).show();
+                        Toast.makeText(LoginActivity.this, loginErrorMessage(task.getException()),
+                                Toast.LENGTH_LONG).show();
                     }
                 });
+    }
+
+    // Firebase's own messages ("There is no user record corresponding to this identifier...")
+    // mean nothing to restaurant staff.
+    private static String loginErrorMessage(Exception e) {
+        if (e instanceof FirebaseAuthInvalidUserException) {
+            return "No account found for this email. Ask your restaurant manager to create one.";
+        }
+        if (e instanceof FirebaseAuthInvalidCredentialsException) {
+            return "Wrong email or password.";
+        }
+        if (e instanceof FirebaseNetworkException) {
+            return "No internet connection. Check Wi-Fi and try again.";
+        }
+        return "Login failed: " + (e != null ? e.getMessage() : "unknown error");
     }
 
     private void fetchUserRestaurantAndRole(String userId) {
