@@ -104,9 +104,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- "Download finished" comes from Android's download service, another app: the receiver
+             must be exported, and the permission lets only that service send it -->
         <receiver
             android:name=".DownloadReceiver"
-            android:exported="false"
+            android:exported="true"
+            android:permission="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS"
             android:enabled="true">
             <intent-filter>
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE"/>
