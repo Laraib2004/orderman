@@ -86,6 +86,12 @@
     <string name="order_bill_total">Table %1$d · Bill so far €%2$.2f</string>
     <string name="order_new_items">Not sent yet: %1$d item(s) · €%2$.2f</string>
     <string name="order_nothing_new">Tap + to add dishes and drinks.</string>
+    <string name="order_sent">Sent.</string>
+    <string name="order_saved_offline">No internet: the order is saved on this phone and is sent to the kitchen automatically as soon as the internet is back.</string>
+    <string name="order_waiting_for_internet">⚠ Waiting for internet: the last order is saved on this phone but is NOT in the kitchen yet.</string>
+    <string name="offline_banner">No internet: orders wait on this phone</string>
+    <string name="offline_acube">No internet: digital receipts (A-Cube) cannot be issued right now. Wait until the internet is back, then tap Cash again. If the outage lasts, follow the A-Cube emergency procedure.</string>
+    <string name="offline_card">No internet: card payments with the phone do not work. Use cash or your own card terminal.</string>
     <string name="order_send">Send order</string>
     <string name="order_view_bill">Bill and payment</string>
     <string name="order_receipts">Receipts</string>

@@ -181,17 +181,26 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     }
 
     // ✅ Method to create a PaymentIntent
-    public void createPaymentIntent(String restaurantId, int amount, CreateIntentCallback callback) {
+    public void createPaymentIntent(String restaurantId, int amount, String operationId, CreateIntentCallback callback) {
         executor.execute(() -> {
             try {
                 HttpURLConnection conn = openPost("/create_payment_intent");
 
                 JSONObject body = new JSONObject();
                 body.put("amount", amount);
+                body.put("operation_id", operationId);
                 body.put("restaurant_id", restaurantId);
                 writeBody(conn, body);
 
                 JSONObject jsonResponse = readJson(conn);
+                // Paid by an earlier try whose answer got lost: don't take the card again
+                if (jsonResponse.optBoolean("already_completed")) {
+                    JSONObject result = jsonResponse.optJSONObject("result");
+                    String invoiceUrl = result != null ? optText(result, "hosted_invoice_url") : "";
+                    String fiscalError = result != null ? fiscalErrorOf(result) : "";
+                    mainHandler.post(() -> callback.onAlreadyCompleted(invoiceUrl, fiscalError));
+                    return;
+                }
                 String clientSecret = jsonResponse.getString("client_secret");
 
                 mainHandler.post(() -> callback.onSuccess(clientSecret));
@@ -204,7 +213,8 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
 
     // ✅ Method to capture a PaymentIntent
     public void capturePaymentIntent(int tip, int subTotal,
-            String restaurantId, String tableId, List<OrderItem> selectedOrderItems, String paymentIntentId, CaptureIntentCallback callback
+            String restaurantId, String tableId, List<OrderItem> selectedOrderItems, String paymentIntentId,
+            String operationId, CaptureIntentCallback callback
     ) {
         // Initialize Firestore references
         tableDocRef = db.collection("restaurants").document(restaurantId).collection("tables").document(tableId);
@@ -237,6 +247,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                     body.put("tip_amount_cents", tip);
                     body.put("subtotal_amount_cents", subTotal);
                     body.put("payment_intent_id", paymentIntentId);
+                    body.put("operation_id", operationId);
                     body.put("business_address", address);
                     body.put("business_city", city);
                     body.put("business_country", country);
@@ -278,7 +289,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
 
     public void createCashPayment(int subTotal, int tip, String address, String city, String country,
           String name, String province, String recipientCode, String vatNumber, String restaurantId,
-          List<OrderItem> items, String description, String paymentMethod, CreateCashCallback callback) {
+          List<OrderItem> items, String description, String paymentMethod, String operationId, CreateCashCallback callback) {
         executor.execute(() -> {
             try {
                 HttpURLConnection conn = openPost("/cash_payment");
@@ -290,6 +301,8 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                 body.put("description", description);
                 // "card" = paid on the restaurant's own terminal (e.g. Nexi), receipt as electronic payment
                 body.put("payment_method", paymentMethod);
+                // Retries of the same payment reuse this id, so no second fiscal receipt is issued
+                body.put("operation_id", operationId);
                 body.put("business_address", address);
                 body.put("business_city", city);
                 body.put("business_country", country);
@@ -465,6 +478,10 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
 
     public interface CreateIntentCallback {
         void onSuccess(String clientSecret);
+
+        /** An earlier try of this payment already went through (its answer was lost). */
+        default void onAlreadyCompleted(String invoiceUrl, String fiscalError) {
+        }
         void onFailure(Exception e);
     }
 

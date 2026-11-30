@@ -51,6 +51,10 @@ public class OrderSummaryActivity extends BaseActivity {
     public static final String EXTRA_TIP_AMOUNT = "EXTRA_TIP_AMOUNT";
     public static final String EXTRA_SUBTOTAL_AMOUNT = "EXTRA_SUBTOTAL_AMOUNT";
     public static final String EXTRA_BACKEND_URL = "EXTRA_BACKEND_URL";
+    // One-time code of a payment, so a retry never charges or issues a receipt twice
+    public static final String EXTRA_OPERATION_ID = "EXTRA_OPERATION_ID";
+    // The card payment in progress; its operation id is kept until it is settled
+    private String cardPaymentFingerprint;
     private FirebaseFirestore db = FirebaseFirestore.getInstance();
     private CollectionReference itemsOrderedRef;
     private DocumentReference tableDocRef;
@@ -87,7 +91,8 @@ public class OrderSummaryActivity extends BaseActivity {
             result -> {
                 hideProgressBar();
                 if (result.getResultCode() == Activity.RESULT_OK) {
-                    // Payment was successful.
+                    // Payment was successful: the next payment gets a new operation id
+                    if (cardPaymentFingerprint != null) PaymentOperation.settled(this, cardPaymentFingerprint);
                     Intent data = result.getData();
                     if (data != null) {
                         // Retrieve the list of paid items from the Intent
@@ -166,6 +171,11 @@ public class OrderSummaryActivity extends BaseActivity {
 
 
         buttonCashPayment.setOnClickListener(v -> {
+            // Digital receipts (A-Cube) need the internet; an Epson printer only needs the Wi-Fi
+            if (!paymentSettings.printsOnEpson() && !hasInternet()) {
+                showOfflineMessage(getString(R.string.offline_acube));
+                return;
+            }
             Log.d(TAG, "Cash button clicked for Table " + tableNumber);
             Map<String, Integer> itemsToPayQuantities = orderSummaryAdapter.getItemsToPay();
 
@@ -214,6 +224,11 @@ public class OrderSummaryActivity extends BaseActivity {
         });
 
         buttonCardPayment.setOnClickListener(v -> {
+            // Tap to Pay needs the internet; the restaurant's own terminal works on its own
+            if (!paymentSettings.usesOwnCardTerminal() && !hasInternet()) {
+                showOfflineMessage(getString(R.string.offline_card));
+                return;
+            }
             if (paymentSettings.usesOwnCardTerminal()) {
                 if (orderSummaryAdapter.getItemsToPay().isEmpty()) {
                     Toast.makeText(this, "First choose what is paid: tap \"Select everything\" or the green +.", Toast.LENGTH_LONG).show();
@@ -634,7 +649,7 @@ public class OrderSummaryActivity extends BaseActivity {
             } catch (Exception e) {
                 result = null;
                 final String reason = e.getMessage();
-                runOnUiThread(() -> epsonFailed(items, tipAmount, card, "The printer could not be reached: " + reason));
+                runOnUiThread(() -> epsonFailed(items, tipAmount, card, reason));
                 return;
             }
             final EpsonFiscalPrinter.Result printed = result;
@@ -653,12 +668,13 @@ public class OrderSummaryActivity extends BaseActivity {
     private void epsonFailed(ArrayList<OrderItem> items, double tipAmount, boolean card, String reason) {
         hideProgressBar();
         new MaterialAlertDialogBuilder(this)
-                .setTitle("The receipt was not printed")
-                .setMessage(reason + "\n\nCheck that the printer is on, has paper and is on the same Wi-Fi.")
+                .setTitle("Did a receipt come out of the printer?")
+                .setMessage(reason + "\n\nLook at the printer before printing again, so the receipt "
+                        + "is not issued twice. Check that it is on, has paper and is on the same Wi-Fi.")
                 .setCancelable(false)
-                .setPositiveButton("Try again", (d, w) -> printOnEpson(items, tipAmount, card))
-                // The money may already be taken (card): staff can close the bill and print on the till
-                .setNeutralButton("Paid, receipt done by hand", (d, w) ->
+                .setPositiveButton("No, print again", (d, w) -> printOnEpson(items, tipAmount, card))
+                // Paper came out, or the money is taken and staff print it on the till by hand
+                .setNeutralButton("Yes, it printed", (d, w) ->
                         finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items)))
                 .setNegativeButton("Not paid", null)
                 .show();
@@ -695,16 +711,18 @@ public class OrderSummaryActivity extends BaseActivity {
                     // GeoPoint location = document.getGeoPoint("location"); // Not needed for the provider call
 
                     CustomConnectionTokenProvider provider = new CustomConnectionTokenProvider(restaurantId, backendUrl);
+                    String fingerprint = PaymentOperation.fingerprint(tableId, selectedItemsList, subTotal, tipAmount, paymentMethod);
+                    String operationId = PaymentOperation.idFor(OrderSummaryActivity.this, fingerprint);
 
-                    // CRITICAL CHANGE: Pass the subtotal and tip to the provider
                     provider.createCashPayment(
                             Money.toCents(subTotal), // Subtotal in cents
                             Money.toCents(tipAmount), // Tip in cents
                             address, city, country, name, province, recipientCode, vatNumber, restaurantId,
-                            selectedItemsList, description, paymentMethod, new CustomConnectionTokenProvider.CreateCashCallback() {
+                            selectedItemsList, description, paymentMethod, operationId, new CustomConnectionTokenProvider.CreateCashCallback() {
                                 @Override
                                 public void onSuccess(String invoiceUrl, String invoicePdfUrl, String fiscalError) {
                                     hideProgressBar();
+                                    PaymentOperation.settled(OrderSummaryActivity.this, fingerprint);
                                     if (invoiceUrl == null || invoiceUrl.isEmpty()) {
                                         // The sale is booked, so close the items, but staff must know there's no receipt.
                                         new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
@@ -752,8 +770,16 @@ public class OrderSummaryActivity extends BaseActivity {
                                 @Override
                                 public void onFailure(Exception e) {
                                     hideProgressBar();
-                                    Toast.makeText(OrderSummaryActivity.this, "Failed to process cash payment: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                                    Log.e(TAG, "Cash payment error", e);
+                                    Log.e(TAG, "Payment not confirmed", e);
+                                    // The answer may just have been lost: the same operation id makes a retry safe
+                                    new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
+                                            .setTitle("Payment not confirmed")
+                                            .setMessage(e.getMessage() + "\n\nCheck the internet and tap \"Try again\". "
+                                                    + "No second receipt will be issued.")
+                                            .setPositiveButton("Try again", (d, w) ->
+                                                    proceedToCashPayment(selectedItemsList, grandTotal, subTotal, tipAmount, paymentMethod))
+                                            .setNegativeButton(R.string.cancel, null)
+                                            .show();
                                 }
                             });
                 } else {
@@ -788,6 +814,8 @@ public class OrderSummaryActivity extends BaseActivity {
         discoverIntent.putExtra(EXTRA_TABLE_ID, tableId);
         discoverIntent.putExtra(EXTRA_TABLE_NUMBER, tableNumber);
         discoverIntent.putExtra(EXTRA_BACKEND_URL, backendUrl);
+        cardPaymentFingerprint = PaymentOperation.fingerprint(tableId, selectedItemsList, subTotal, tipAmount, "stripe");
+        discoverIntent.putExtra(EXTRA_OPERATION_ID, PaymentOperation.idFor(this, cardPaymentFingerprint));
 
         cardPaymentLauncher.launch(discoverIntent);
         // Note: hideProgressBar() will typically happen after the payment result returns via the launcher.
@@ -1114,6 +1142,14 @@ public class OrderSummaryActivity extends BaseActivity {
      * @return A Map where keys are item IDs and values are the quantity to be paid for.
      */
     private PaymentSettings paymentSettings = PaymentSettings.defaults();
+
+    private void showOfflineMessage(String message) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.offline_banner)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
     private String restaurantDefaultVat = VatRate.DEFAULT_CODE;
 
     private Map<String, Integer> createItemsToPayQuantitiesMap(List<OrderItem> itemsList) {

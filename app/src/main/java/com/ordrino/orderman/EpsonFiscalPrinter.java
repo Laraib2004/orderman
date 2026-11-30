@@ -41,7 +41,22 @@ public final class EpsonFiscalPrinter {
 
     public static final String TIP_DEPARTMENT_KEY = "tip";
     private static final String PATH = "/cgi-bin/fpmate.cgi?devid=local_printer&timeout=20000";
+    private static final int CONNECT_TIMEOUT_MS = 8_000;
     private static final int TIMEOUT_MS = 25_000;
+
+    /** Nothing reached the printer, so nothing was printed: printing again is safe. */
+    public static final class UnreachableException extends IOException {
+        UnreachableException() {
+            super("The printer could not be reached, so nothing was printed.");
+        }
+    }
+
+    /** The receipt was sent but no answer came back: it may or may not have printed. */
+    public static final class NoAnswerException extends IOException {
+        NoAnswerException() {
+            super("The printer did not answer in time. The receipt MAY have printed.");
+        }
+    }
     private static final int MAX_DESCRIPTION = 38; // printer line width
 
     private EpsonFiscalPrinter() {
@@ -189,7 +204,11 @@ public final class EpsonFiscalPrinter {
                 + "Content-Length: " + body.length + "\r\n"
                 + "Connection: close\r\n\r\n";
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(printerIp, 80), TIMEOUT_MS);
+            try {
+                socket.connect(new InetSocketAddress(printerIp, 80), CONNECT_TIMEOUT_MS);
+            } catch (IOException e) {
+                throw new UnreachableException();
+            }
             socket.setSoTimeout(TIMEOUT_MS);
             OutputStream out = socket.getOutputStream();
             out.write(header.getBytes(StandardCharsets.US_ASCII));
@@ -199,7 +218,11 @@ public final class EpsonFiscalPrinter {
             ByteArrayOutputStream response = new ByteArrayOutputStream();
             byte[] buffer = new byte[4096];
             int read;
-            while ((read = in.read(buffer)) != -1) response.write(buffer, 0, read);
+            try {
+                while ((read = in.read(buffer)) != -1) response.write(buffer, 0, read);
+            } catch (java.net.SocketTimeoutException e) {
+                throw new NoAnswerException();
+            }
             return response.toString("UTF-8");
         }
     }

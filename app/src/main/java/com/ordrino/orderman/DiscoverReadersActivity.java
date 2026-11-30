@@ -164,6 +164,7 @@ public class DiscoverReadersActivity extends BaseActivity {
             paymentIntent.putExtra(EXTRA_TIP_AMOUNT, tip);
             paymentIntent.putExtra(EXTRA_SUBTOTAL_AMOUNT, subTotal);
             paymentIntent.putExtra(EXTRA_BACKEND_URL, backendUrl);
+            paymentIntent.putExtra(OrderSummaryActivity.EXTRA_OPERATION_ID, getIntent().getStringExtra(OrderSummaryActivity.EXTRA_OPERATION_ID));
             launcher.launch(paymentIntent);
         }
     }
@@ -276,6 +277,7 @@ public class DiscoverReadersActivity extends BaseActivity {
                             paymentIntent.putExtra(EXTRA_TIP_AMOUNT, tip);
                             paymentIntent.putExtra(EXTRA_SUBTOTAL_AMOUNT, subTotal);
                             paymentIntent.putExtra(EXTRA_BACKEND_URL, backendUrl);
+                            paymentIntent.putExtra(OrderSummaryActivity.EXTRA_OPERATION_ID, getIntent().getStringExtra(OrderSummaryActivity.EXTRA_OPERATION_ID));
                             launcher.launch(paymentIntent);
                         });
                     }

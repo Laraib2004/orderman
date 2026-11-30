@@ -13,12 +13,15 @@ import static com.ordrino.orderman.OrderTakingActivity.EXTRA_TABLE_TOTAL_PRICE;
 import android.Manifest;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.widget.Toast;
 
 import androidx.annotation.RequiresPermission;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -49,6 +52,7 @@ public class PaymentActivity extends BaseActivity {
     private double tip;
     private double subTotal;
     private  int tableNumber;
+    private String operationId;
     private FirebaseFirestore db = FirebaseFirestore.getInstance();
     private CollectionReference itemsOrderedRef; // Reference to the subcollection of ordered items
     private DocumentReference tableDocRef; // Reference to the table document
@@ -84,139 +88,136 @@ public class PaymentActivity extends BaseActivity {
             return;
         }
 
-        // STEP 1: Create PaymentIntent via backend
+        operationId = getIntent().getStringExtra(OrderSummaryActivity.EXTRA_OPERATION_ID);
         CustomConnectionTokenProvider tokenProvider = new CustomConnectionTokenProvider(restaurantId, backendUrl);
-        tokenProvider.createPaymentIntent(restaurantId, Money.toCents(currentTableTotalPrice), new CustomConnectionTokenProvider.CreateIntentCallback() {
+
+        // STEP 1: Create the PaymentIntent via the backend (the same operation id returns the same one)
+        tokenProvider.createPaymentIntent(restaurantId, Money.toCents(currentTableTotalPrice), operationId,
+                new CustomConnectionTokenProvider.CreateIntentCallback() {
+                    @Override
+                    public void onSuccess(String clientSecret) {
+                        collect(tokenProvider, clientSecret);
+                    }
+
+                    @Override
+                    public void onAlreadyCompleted(String invoiceUrl, String fiscalError) {
+                        // An earlier try went through but its answer was lost: don't take the card again
+                        Toast.makeText(PaymentActivity.this, "This payment was already completed.", Toast.LENGTH_LONG).show();
+                        paymentCompleted(invoiceUrl, fiscalError);
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        Log.e(TAG, "Failed to create PaymentIntent via backend", e);
+                        cancelWith("Could not prepare the card payment: " + e.getMessage());
+                    }
+                });
+    }
+
+    // STEP 2-4: Tap to Pay reads the card and confirms the payment
+    private void collect(CustomConnectionTokenProvider tokenProvider, String clientSecret) {
+        Terminal.getInstance().retrievePaymentIntent(clientSecret, new PaymentIntentCallback() {
             @Override
-            public void onSuccess(String clientSecret) {
-                Log.d(TAG, "Client secret received: " + clientSecret);
-
-                // STEP 2: Retrieve the PaymentIntent from Stripe
-                Terminal.getInstance().retrievePaymentIntent(
-                        clientSecret,
-                        new PaymentIntentCallback() {
+            public void onSuccess(@NotNull PaymentIntent paymentIntent) {
+                collectCancelable = Terminal.getInstance().collectPaymentMethod(paymentIntent, new PaymentIntentCallback() {
+                    @Override
+                    public void onSuccess(@NotNull PaymentIntent collectedIntent) {
+                        Terminal.getInstance().confirmPaymentIntent(collectedIntent, new PaymentIntentCallback() {
                             @Override
-                            public void onSuccess(@NotNull PaymentIntent paymentIntent) {
-                                Log.d(TAG, "PaymentIntent retrieved: " + paymentIntent);
-
-                                // STEP 3: Collect Payment Method
-                                collectCancelable = Terminal.getInstance().collectPaymentMethod(
-                                        paymentIntent,
-                                        new PaymentIntentCallback() {
-                                            @Override
-                                            public void onSuccess(@NotNull PaymentIntent collectedIntent) {
-                                                Log.d(TAG, "Payment method collected. Confirming...");
-
-                                                // STEP 4: Confirm the payment
-                                                Terminal.getInstance().confirmPaymentIntent(
-                                                        collectedIntent,
-                                                        new PaymentIntentCallback() {
-                                                            @Override
-                                                            public void onSuccess(@NotNull PaymentIntent confirmedIntent) {
-                                                                Log.d(TAG, "Payment confirmed: " + confirmedIntent.getId());
-
-                                                                // STEP 5: Capture it via backend
-                                                                tokenProvider.capturePaymentIntent(
-                                                                        Money.toCents(tip),
-                                                                        Money.toCents(subTotal),
-                                                                        restaurantId, tableId,
-                                                                        selectedItemsList,
-                                                                        confirmedIntent.getId(),
-                                                                        new CustomConnectionTokenProvider.CaptureIntentCallback() {
-                                                                            @Override
-                                                                            public void onSuccess(String status, String invoiceUrl, String invoicePdf, String fiscalError) {
-                                                                                Log.d(TAG, "Payment captured! Status: " + status);
-
-                                                                                // **CRUCIAL CHANGE HERE**
-                                                                                // Instead of finalizing the payment here, send the result back to OrderSummaryActivity.
-                                                                                Intent resultIntent = new Intent();
-                                                                                resultIntent.putParcelableArrayListExtra(EXTRA_SELECTED_ITEMS, selectedItemsList);
-                                                                                resultIntent.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
-                                                                                setResult(RESULT_OK, resultIntent);
-
-                                                                                // The card was charged, so the table is paid even if the fiscal receipt failed.
-                                                                                if (invoiceUrl == null || invoiceUrl.isEmpty()) {
-                                                                                    Toast.makeText(PaymentActivity.this,
-                                                                                            "Card charged, but NO fiscal receipt was issued: " + fiscalError
-                                                                                                    + "\nIssue the receipt manually.",
-                                                                                            Toast.LENGTH_LONG).show();
-                                                                                    finish();
-                                                                                    return;
-                                                                                }
-                                                                                Toast.makeText(PaymentActivity.this, "Paid.", Toast.LENGTH_LONG).show();
-                                                                                addReceiptToHistory(invoiceUrl, tableId, restaurantId);
-                                                                                Intent qr = new Intent(PaymentActivity.this, InvoiceQRCodeActivity.class);
-                                                                                qr.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
-                                                                                qr.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
-                                                                                qr.putExtra(EXTRA_TABLE_ID, tableId);
-                                                                                startActivity(qr);
-                                                                                finish();
-                                                                            }
-
-                                                                            @Override
-                                                                            public void onFailure(Exception e) {
-                                                                                Log.e(TAG, "Capture failed: ", e);
-                                                                                runOnUiThread(() -> {
-                                                                                    Toast.makeText(PaymentActivity.this, "Capture failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                                                                                    // It's a good practice to still finish the activity even on capture failure
-                                                                                    // so the user doesn't get stuck.
-                                                                                    setResult(RESULT_CANCELED);
-                                                                                    finish();
-                                                                                });
-                                                                            }
-                                                                        });
-                                                            }
-
-                                                            @Override
-                                                            public void onFailure(@NotNull TerminalException exception) {
-                                                                Log.e(TAG, "Failed to confirm PaymentIntent: " + exception.getErrorMessage());
-                                                                runOnUiThread(() -> {
-                                                                    Toast.makeText(PaymentActivity.this, "Payment failed: " + exception.getErrorMessage(), Toast.LENGTH_LONG).show();
-                                                                    setResult(RESULT_CANCELED);
-                                                                    finish();
-                                                                });
-                                                            }
-                                                        }
-                                                );
-                                            }
-
-                                            @Override
-                                            public void onFailure(@NotNull TerminalException exception) {
-                                                Log.e(TAG, "Failed to collect payment method: " + exception.getErrorMessage());
-                                                runOnUiThread(() -> {
-                                                    Toast.makeText(PaymentActivity.this, "Payment cancelled or failed.", Toast.LENGTH_LONG).show();
-                                                    setResult(RESULT_CANCELED);
-                                                    finish();
-                                                });
-                                            }
-                                        },
-                                        new CollectConfiguration.Builder()
-                                                .build()
-                                );
+                            public void onSuccess(@NotNull PaymentIntent confirmedIntent) {
+                                Log.d(TAG, "Payment confirmed: " + confirmedIntent.getId());
+                                runOnUiThread(() -> capture(tokenProvider, confirmedIntent.getId(), 0));
                             }
 
                             @Override
                             public void onFailure(@NotNull TerminalException exception) {
-                                Log.e(TAG, "Failed to retrieve PaymentIntent: " + exception.getErrorMessage());
-                                runOnUiThread(() -> {
-                                    Toast.makeText(PaymentActivity.this, "Failed to retrieve payment intent.", Toast.LENGTH_LONG).show();
-                                    setResult(RESULT_CANCELED);
-                                    finish();
-                                });
+                                Log.e(TAG, "Failed to confirm PaymentIntent: " + exception.getErrorMessage());
+                                cancelWith("Payment failed: " + exception.getErrorMessage());
                             }
-                        }
-                );
+                        });
+                    }
+
+                    @Override
+                    public void onFailure(@NotNull TerminalException exception) {
+                        Log.e(TAG, "Failed to collect payment method: " + exception.getErrorMessage());
+                        cancelWith("Payment cancelled or failed.");
+                    }
+                }, new CollectConfiguration.Builder().build());
             }
 
             @Override
-            public void onFailure(Exception e) {
-                Log.e(TAG, "Failed to create PaymentIntent via backend", e);
-                runOnUiThread(() -> {
-                    Toast.makeText(PaymentActivity.this, "Failed to prepare payment: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    setResult(RESULT_CANCELED);
-                    finish();
-                });
+            public void onFailure(@NotNull TerminalException exception) {
+                Log.e(TAG, "Failed to retrieve PaymentIntent: " + exception.getErrorMessage());
+                cancelWith("Could not start the card payment. Check the internet.");
             }
+        });
+    }
+
+    /**
+     * STEP 5: Captures the authorised payment. The operation id makes retries safe: the backend never
+     * captures twice nor issues a second receipt, so after a lost answer it is simply asked again.
+     */
+    private void capture(CustomConnectionTokenProvider tokenProvider, String paymentIntentId, int attempt) {
+        tokenProvider.capturePaymentIntent(Money.toCents(tip), Money.toCents(subTotal), restaurantId, tableId,
+                selectedItemsList, paymentIntentId, operationId,
+                new CustomConnectionTokenProvider.CaptureIntentCallback() {
+                    @Override
+                    public void onSuccess(String status, String invoiceUrl, String invoicePdf, String fiscalError) {
+                        Log.d(TAG, "Payment captured. Status: " + status);
+                        paymentCompleted(invoiceUrl, fiscalError);
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        Log.e(TAG, "Capture failed (attempt " + (attempt + 1) + ")", e);
+                        if (attempt < 2) {
+                            // Bad Wi-Fi: ask again by itself a few seconds later
+                            new Handler(Looper.getMainLooper())
+                                    .postDelayed(() -> capture(tokenProvider, paymentIntentId, attempt + 1), 3000L * (attempt + 1));
+                            return;
+                        }
+                        new MaterialAlertDialogBuilder(PaymentActivity.this)
+                                .setTitle("Payment not confirmed yet")
+                                .setMessage("The card was accepted, but the server did not confirm the payment ("
+                                        + e.getMessage() + ").\n\nCheck the internet and tap \"Try again\". "
+                                        + "The card will NOT be charged twice.")
+                                .setCancelable(false)
+                                .setPositiveButton("Try again", (d, w) -> capture(tokenProvider, paymentIntentId, 0))
+                                .setNegativeButton("Close", (d, w) -> cancelWith(
+                                        "Not confirmed. Pay again with the same items: the card will not be charged twice."))
+                                .show();
+                    }
+                });
+    }
+
+    private void paymentCompleted(String invoiceUrl, String fiscalError) {
+        Intent resultIntent = new Intent();
+        resultIntent.putParcelableArrayListExtra(EXTRA_SELECTED_ITEMS, selectedItemsList);
+        resultIntent.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
+        setResult(RESULT_OK, resultIntent);
+
+        // The card was charged, so the table is paid even if the fiscal receipt failed.
+        if (invoiceUrl == null || invoiceUrl.isEmpty()) {
+            Toast.makeText(this, "Card charged, but NO fiscal receipt was issued: " + fiscalError
+                    + "\nIssue the receipt manually.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        Toast.makeText(this, "Paid.", Toast.LENGTH_LONG).show();
+        addReceiptToHistory(invoiceUrl, tableId, restaurantId);
+        Intent qr = new Intent(this, InvoiceQRCodeActivity.class);
+        qr.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
+        qr.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
+        qr.putExtra(EXTRA_TABLE_ID, tableId);
+        startActivity(qr);
+        finish();
+    }
+
+    private void cancelWith(String message) {
+        runOnUiThread(() -> {
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            setResult(RESULT_CANCELED);
+            finish();
         });
     }
 

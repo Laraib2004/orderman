@@ -4,6 +4,8 @@ import static com.ordrino.orderman.LoginActivity.EXTRA_RESTAURANT_ID;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Menu;
@@ -27,7 +29,12 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.MetadataChanges;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -290,11 +297,12 @@ public class OrderTakingActivity extends BaseActivity
 
         // Listen for Table Updates (Total Price changes from other waiters)
         if (tableDocRef != null) {
-            tableListenerRegistration = tableDocRef.addSnapshotListener(this, (snapshot, e) -> {
+            tableListenerRegistration = tableDocRef.addSnapshotListener(this, MetadataChanges.INCLUDE, (snapshot, e) -> {
                 if (e != null) {
                     Log.w(TAG, "Table listener failed", e);
                     return;
                 }
+                if (snapshot != null) waitingForInternet = snapshot.getMetadata().hasPendingWrites();
                 if (snapshot != null && snapshot.exists()) {
                     Table table = snapshot.toObject(Table.class);
                     if (table != null) {
@@ -334,7 +342,11 @@ public class OrderTakingActivity extends BaseActivity
     private void updateTableInfoDisplay() {
         textViewTableInfo.setText(getString(R.string.order_bill_total, tableNumber, currentTableTotalPrice));
         int count = pendingCount();
-        if (count == 0) {
+        if (count == 0 && waitingForInternet) {
+            textViewPending.setText(R.string.order_waiting_for_internet);
+            textViewPending.setTextColor(ContextCompat.getColor(this, R.color.busy));
+            buttonSendOrder.setText(R.string.order_send);
+        } else if (count == 0) {
             textViewPending.setText(R.string.order_nothing_new);
             textViewPending.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
             buttonSendOrder.setText(R.string.order_send);
@@ -446,81 +458,73 @@ public class OrderTakingActivity extends BaseActivity
             return;
         }
 
-        db.runTransaction(transaction -> {
-            // --- READS ---
-            DocumentSnapshot tableSnapshot = transaction.get(tableDocRef);
-            double tableTotal = 0.0;
-            if (tableSnapshot.exists()) {
-                Double total = tableSnapshot.getDouble("totalPrice");
-                if (total != null) tableTotal = total;
-            }
-            Map<String, DocumentSnapshot> existingLines = new HashMap<>();
-            for (PendingOrderItemData line : pendingOrderItems.values()) {
-                String lineId = Tickets.billLineId(line.menuItemId, line.note);
-                existingLines.put(lineId, transaction.get(currentOrderSubcollectionRef.document(lineId)));
-            }
+        // One batch of plain writes instead of a transaction: Firestore applies it on this phone
+        // at once, keeps it on disk (also across restarts) and sends it as soon as there is
+        // internet. Quantities and totals use increments, so nothing has to be read first.
+        WriteBatch batch = db.batch();
+        Map<String, List<OrderItem>> ticketsByStation = new HashMap<>();
+        double addedTotal = 0.0;
+        for (PendingOrderItemData line : pendingOrderItems.values()) {
+            String lineId = Tickets.billLineId(line.menuItemId, line.note);
+            Map<String, Object> billLine = new HashMap<>();
+            billLine.put("menuItemId", line.menuItemId);
+            billLine.put("name", line.name);
+            billLine.put("price", line.price);
+            billLine.put("category", line.category);
+            billLine.put("type", line.type);
+            billLine.put("status", "Preparing");
+            billLine.put("station", line.station);
+            if (line.note != null) billLine.put("note", line.note);
+            billLine.put("quantity", FieldValue.increment(line.quantity));
+            batch.set(currentOrderSubcollectionRef.document(lineId), billLine, SetOptions.merge());
+            addedTotal += line.quantity * line.price;
 
-            // --- WRITES ---
-            Map<String, List<OrderItem>> ticketsByStation = new HashMap<>();
-            for (PendingOrderItemData line : pendingOrderItems.values()) {
-                String lineId = Tickets.billLineId(line.menuItemId, line.note);
-                DocumentSnapshot existing = existingLines.get(lineId);
-                int alreadyOnBill = 0;
-                if (existing != null && existing.exists()) {
-                    Long quantity = existing.getLong("quantity");
-                    if (quantity != null) alreadyOnBill = quantity.intValue();
-                }
-                tableTotal += line.quantity * line.price;
+            // Only the new units go to the station
+            OrderItem ticketLine = new OrderItem(line.menuItemId, line.name, line.price,
+                    line.quantity, line.category, line.type, "New");
+            ticketLine.setNote(line.note);
+            ticketLine.setStation(line.station);
+            ticketsByStation.computeIfAbsent(line.station, k -> new ArrayList<>()).add(ticketLine);
+        }
 
-                OrderItem billLine = new OrderItem(line.menuItemId, line.name, line.price,
-                        alreadyOnBill + line.quantity, line.category, line.type, "Preparing");
-                billLine.setNote(line.note);
-                billLine.setStation(line.station);
-                transaction.set(currentOrderSubcollectionRef.document(lineId), billLine);
+        CollectionReference queue = db.collection("restaurants").document(restaurantId).collection("orderQueue");
+        Map<String, Object> activeTickets = new HashMap<>();
+        Date now = new Date();
+        for (Map.Entry<String, List<OrderItem>> ticket : ticketsByStation.entrySet()) {
+            // The id is made on the phone, so a ticket can never be created twice
+            DocumentReference ticketRef = queue.document();
+            batch.set(ticketRef, Tickets.newTicket(tableNumber, ticket.getKey(), ticket.getValue(), "New", now));
+            activeTickets.put(ticket.getKey(), ticketRef.getId());
+        }
+        Map<String, Object> tableUpdates = new HashMap<>();
+        tableUpdates.put("status", "Occupied");
+        tableUpdates.put("totalPrice", FieldValue.increment(Money.round(addedTotal)));
+        tableUpdates.put(Tickets.ACTIVE_TICKETS, activeTickets);
+        batch.set(tableDocRef, tableUpdates, SetOptions.merge());
 
-                // Only the new units go to the station
-                OrderItem ticketLine = new OrderItem(line.menuItemId, line.name, line.price,
-                        line.quantity, line.category, line.type, "New");
-                ticketLine.setNote(line.note);
-                ticketLine.setStation(line.station);
-                ticketsByStation.computeIfAbsent(line.station, k -> new ArrayList<>()).add(ticketLine);
-            }
-
-            Map<String, Object> tableUpdates = new HashMap<>();
-            CollectionReference queue = db.collection("restaurants").document(restaurantId).collection("orderQueue");
-            Date now = new Date();
-            for (Map.Entry<String, List<OrderItem>> ticket : ticketsByStation.entrySet()) {
-                DocumentReference ticketRef = queue.document();
-                transaction.set(ticketRef, Tickets.newTicket(tableNumber, ticket.getKey(), ticket.getValue(), "New", now));
-                tableUpdates.put(Tickets.activeField(ticket.getKey()), ticketRef.getId());
-            }
-            tableUpdates.put("status", "Occupied");
-            tableUpdates.put("totalPrice", Money.round(tableTotal));
-            transaction.update(tableDocRef, tableUpdates);
-            return null;
-
-        }).addOnSuccessListener(aVoid -> {
-            Toast.makeText(this, "Sent to the kitchen.", Toast.LENGTH_SHORT).show();
-
-            // Clear local UI state
-            pendingOrderItems.clear();
-            Map<String, Integer> selectedItems = menuAdapter.getSelectedItemsWithQuantities();
-            for (String key : selectedItems.keySet()) {
-                menuAdapter.updateItemQuantity(key, 0);
-                menuAdapter.setNotes(key, "");
-            }
-
-            // The table listener may already have delivered the new total while the items were
-            // still pending, which would show them twice in the header.
-            recalculateTemporaryTotal();
-            updateTableInfoDisplay();
-            showLoading(false);
-
-        }).addOnFailureListener(e -> {
-            Toast.makeText(this, "Failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            showLoading(false);
+        Task<Void> sent = batch.commit();
+        sent.addOnFailureListener(e -> {
+            // Only a refusal (e.g. no permission) ends up here, never missing internet
+            Log.e(TAG, "Order refused", e);
+            Toast.makeText(this, "The order was refused: " + e.getMessage(), Toast.LENGTH_LONG).show();
         });
+
+        // The order is safe on this phone from now on: clear the screen right away
+        pendingOrderItems.clear();
+        for (String key : menuAdapter.getSelectedItemsWithQuantities().keySet()) {
+            menuAdapter.updateItemQuantity(key, 0);
+            menuAdapter.setNotes(key, "");
+        }
+        recalculateTemporaryTotal();
+        updateTableInfoDisplay();
+        showLoading(false);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> Toast.makeText(this,
+                sent.isComplete() && sent.isSuccessful() ? getString(R.string.order_sent)
+                        : getString(R.string.order_saved_offline), Toast.LENGTH_LONG).show(), 2500);
     }
+
+    // The last order is saved on this phone but has not reached the server (no internet)
+    private boolean waitingForInternet;
 
     private void showLoading(boolean show) {
         progressBarLoading.setVisibility(show ? View.VISIBLE : View.GONE);
