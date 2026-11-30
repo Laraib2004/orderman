@@ -54,6 +54,8 @@ public class HomeActivity extends AppCompatActivity {
                 .setNegativeButton(R.string.cancel, null)
                 .show());
         findViewById(R.id.button_language).setOnClickListener(v -> Lang.choose(this));
+        ((TextView) findViewById(R.id.text_version)).setText(
+                getString(R.string.version_label, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
     }
 
     private void addTiles() {

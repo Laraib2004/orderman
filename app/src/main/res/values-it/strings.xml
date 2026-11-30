@@ -385,6 +385,7 @@
     <string name="menu_one_more">Uno in più</string>
     <string name="staff_email_invalid">Inserisci un\'email valida</string>
     <string name="staff_password_short">Almeno 8 caratteri</string>
+    <string name="version_label">Versione %1$s (build %2$d)</string>
     <string-array name="table_statuses_labels">
         <item>Libero</item>
         <item>Occupato</item>

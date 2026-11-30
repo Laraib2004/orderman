@@ -14,7 +14,8 @@ android {
         // CI sets VERSION_CODE from the build number, so every release is newer than the last
         // one and the in-app updater (config/app_update.version_code) can tell them apart
         versionCode = (System.getenv("VERSION_CODE") ?: "2").toInteger()
-        versionName "2.0"
+        // Shown in the app as "Version 1.0.0-beta (build 21)"; the build is the CI run number
+        versionName "1.0.0-beta"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

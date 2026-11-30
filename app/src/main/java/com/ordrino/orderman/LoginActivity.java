@@ -12,6 +12,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.google.firebase.FirebaseNetworkException;
@@ -51,6 +52,8 @@ public class LoginActivity extends AppCompatActivity {
 
         loginButton.setOnClickListener(v -> loginUser());
         findViewById(R.id.button_language).setOnClickListener(v -> Lang.choose(this));
+        ((TextView) findViewById(R.id.text_version)).setText(
+                getString(R.string.version_label, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         // "Done" on the keyboard signs in, so nobody has to find the button behind the keyboard
         passwordEditText.setOnEditorActionListener((v, actionId, event) -> {
             loginUser();

@@ -459,4 +459,5 @@ Password: %2$s</string>
     <string name="menu_one_more">One more</string>
     <string name="staff_email_invalid">Please type a valid email</string>
     <string name="staff_password_short">At least 8 characters</string>
+    <string name="version_label">Version %1$s (build %2$d)</string>
 </resources>

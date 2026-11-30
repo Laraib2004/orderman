@@ -93,5 +93,15 @@
             android:layout_margin="20dp"
             android:text="@string/sign_out"
             app:icon="@drawable/ic_logout" />
+
+        <TextView
+            android:id="@+id/text_version"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="16dp"
+            android:textAppearance="@style/Ordrino.Text.Hint"
+            android:textSize="14sp"
+            tools:text="Version 1.0.0-beta (build 21)" />
     </LinearLayout>
 </ScrollView>
