@@ -278,7 +278,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
 
     public void createCashPayment(int subTotal, int tip, String address, String city, String country,
           String name, String province, String recipientCode, String vatNumber, String restaurantId,
-          List<OrderItem> items, String description, CreateCashCallback callback) {
+          List<OrderItem> items, String description, String paymentMethod, CreateCashCallback callback) {
         executor.execute(() -> {
             try {
                 HttpURLConnection conn = openPost("/cash_payment");
@@ -288,6 +288,8 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                 body.put("subtotal_amount_cents", subTotal);
                 body.put("currency", "eur");
                 body.put("description", description);
+                // "card" = paid on the restaurant's own terminal (e.g. Nexi), receipt as electronic payment
+                body.put("payment_method", paymentMethod);
                 body.put("business_address", address);
                 body.put("business_city", city);
                 body.put("business_country", country);

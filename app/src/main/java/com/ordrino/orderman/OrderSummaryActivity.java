@@ -27,6 +27,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -40,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.Map;
 
 public class OrderSummaryActivity extends BaseActivity {
@@ -155,6 +157,9 @@ public class OrderSummaryActivity extends BaseActivity {
                 DocumentSnapshot document = task.getResult();
                 if (document.exists()) {
                     backendUrl = document.getString("api_domain");
+                    paymentSettings = PaymentSettings.from(document);
+                    String defaultVat = document.getString("default_vat_rate");
+                    if (defaultVat != null) restaurantDefaultVat = defaultVat;
                 }
             }
         });
@@ -209,6 +214,17 @@ public class OrderSummaryActivity extends BaseActivity {
         });
 
         buttonCardPayment.setOnClickListener(v -> {
+            if (paymentSettings.usesOwnCardTerminal()) {
+                if (orderSummaryAdapter.getItemsToPay().isEmpty()) {
+                    Toast.makeText(this, "First choose what is paid: tap \"Select everything\" or the green +.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                ArrayList<OrderItem> selected = new ArrayList<>(createOrderItemListFromSelection(orderSummaryAdapter.getItemsToPay()));
+                double selectedTotal = 0.0;
+                for (OrderItem item : selected) selectedTotal += item.getPrice() * item.getQuantity();
+                showTippingDialog(true, Money.round(selectedTotal), selected);
+                return;
+            }
             showProgressBar();
             nfcAdapter = NfcAdapter.getDefaultAdapter(this);
             if (nfcAdapter == null) {
@@ -554,10 +570,14 @@ public class OrderSummaryActivity extends BaseActivity {
                     double grandTotal = Money.round(subTotal + tipAmount);
 
                     // 3. PROCEED TO PAYMENT (Call the payment logic method)
-                    if (isCard)
+                    if (isCard && paymentSettings.usesOwnCardTerminal())
+                        confirmOwnTerminalPayment(itemsToPay, grandTotal, subTotal, tipAmount);
+                    else if (isCard)
                         proceedToCardPayment(itemsToPay, grandTotal, subTotal, tipAmount);
+                    else if (paymentSettings.printsOnEpson())
+                        printOnEpson(itemsToPay, tipAmount, false);
                     else
-                        proceedToCashPayment(itemsToPay, grandTotal, subTotal, tipAmount);
+                        proceedToCashPayment(itemsToPay, grandTotal, subTotal, tipAmount, "cash");
                 })
                 .setNegativeButton("Cancel", (dialog, which) -> {
                     hideProgressBar();
@@ -572,11 +592,84 @@ public class OrderSummaryActivity extends BaseActivity {
 
 // ... (Existing class code) ...
 
+    /**
+     * Card payment on the restaurant's own terminal (e.g. Nexi): staff type the amount into the
+     * terminal; once it says approved, the receipt is issued as an electronic payment.
+     */
+    private void confirmOwnTerminalPayment(ArrayList<OrderItem> items, double grandTotal, double subTotal, double tipAmount) {
+        hideProgressBar();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(String.format("Card: €%.2f", grandTotal))
+                .setMessage(String.format("1. Type €%.2f on your card terminal.%n2. Let the guest pay.%n"
+                        + "3. When the terminal says APPROVED, tap \"Card payment approved\".", grandTotal))
+                .setCancelable(false)
+                .setPositiveButton("Card payment approved", (d, w) -> {
+                    if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true);
+                    else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card");
+                })
+                .setNegativeButton("Payment failed", null)
+                .show();
+    }
+
+    /**
+     * Prints the fiscal receipt on the restaurant's Epson printer (no A-Cube). The items are
+     * only marked as paid once the printer confirms, or when staff say they handled it by hand.
+     */
+    private void printOnEpson(ArrayList<OrderItem> items, double tipAmount, boolean card) {
+        showProgressBar();
+        CollectionReference menu = restaurantDocRef.collection("menuItems");
+        new Thread(() -> {
+            EpsonFiscalPrinter.Result result;
+            try {
+                List<EpsonFiscalPrinter.Line> lines = new ArrayList<>();
+                for (OrderItem item : items) {
+                    String menuItemId = item.getMenuItemId() != null ? item.getMenuItemId() : item.getId();
+                    DocumentSnapshot menuItem = Tasks.await(menu.document(menuItemId).get(), 15, TimeUnit.SECONDS);
+                    String vat = menuItem.exists() ? menuItem.getString("vatRate") : null;
+                    lines.add(new EpsonFiscalPrinter.Line(item.getName(), item.getQuantity(), item.getPrice(),
+                            VatRate.normalize(vat != null ? vat : restaurantDefaultVat)));
+                }
+                result = EpsonFiscalPrinter.printReceipt(paymentSettings.printerIp, lines, tipAmount, card,
+                        paymentSettings.departments);
+            } catch (Exception e) {
+                result = null;
+                final String reason = e.getMessage();
+                runOnUiThread(() -> epsonFailed(items, tipAmount, card, "The printer could not be reached: " + reason));
+                return;
+            }
+            final EpsonFiscalPrinter.Result printed = result;
+            runOnUiThread(() -> {
+                if (printed.success) {
+                    hideProgressBar();
+                    Toast.makeText(this, "Paid. The receipt is printing.", Toast.LENGTH_LONG).show();
+                    finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items));
+                } else {
+                    epsonFailed(items, tipAmount, card, printed.message);
+                }
+            });
+        }).start();
+    }
+
+    private void epsonFailed(ArrayList<OrderItem> items, double tipAmount, boolean card, String reason) {
+        hideProgressBar();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("The receipt was not printed")
+                .setMessage(reason + "\n\nCheck that the printer is on, has paper and is on the same Wi-Fi.")
+                .setCancelable(false)
+                .setPositiveButton("Try again", (d, w) -> printOnEpson(items, tipAmount, card))
+                // The money may already be taken (card): staff can close the bill and print on the till
+                .setNeutralButton("Paid, receipt done by hand", (d, w) ->
+                        finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items)))
+                .setNegativeButton("Not paid", null)
+                .show();
+    }
+
     private void proceedToCashPayment(
             ArrayList<OrderItem> selectedItemsList,
             double grandTotal,
             double subTotal,
-            double tipAmount) {
+            double tipAmount,
+            String paymentMethod) {
 
         showProgressBar();
         Log.d(TAG, "Proceeding to Cash Payment. Grand Total: €" + String.format("%.2f", grandTotal) +
@@ -608,7 +701,7 @@ public class OrderSummaryActivity extends BaseActivity {
                             Money.toCents(subTotal), // Subtotal in cents
                             Money.toCents(tipAmount), // Tip in cents
                             address, city, country, name, province, recipientCode, vatNumber, restaurantId,
-                            selectedItemsList, description, new CustomConnectionTokenProvider.CreateCashCallback() {
+                            selectedItemsList, description, paymentMethod, new CustomConnectionTokenProvider.CreateCashCallback() {
                                 @Override
                                 public void onSuccess(String invoiceUrl, String invoicePdfUrl, String fiscalError) {
                                     hideProgressBar();
@@ -1020,6 +1113,9 @@ public class OrderSummaryActivity extends BaseActivity {
      * the aggregated quantity to be paid for).
      * @return A Map where keys are item IDs and values are the quantity to be paid for.
      */
+    private PaymentSettings paymentSettings = PaymentSettings.defaults();
+    private String restaurantDefaultVat = VatRate.DEFAULT_CODE;
+
     private Map<String, Integer> createItemsToPayQuantitiesMap(List<OrderItem> itemsList) {
         Map<String, Integer> itemsToPayQuantities = new HashMap<>();
 

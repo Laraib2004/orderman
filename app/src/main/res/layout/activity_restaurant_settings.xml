@@ -124,16 +124,7 @@
             android:textAppearance="@style/Ordrino.Text.Hint"
             android:textSize="15sp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_save_settings"
-            style="@style/Ordrino.Button.Primary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/save"
-            app:icon="@drawable/ic_check" />
-
-        <!-- Card payments: the restaurant connects its own Stripe account (Stripe Connect) -->
+        <!-- Fiscal receipts: A-Cube (digital, QR code) or the restaurant's own Epson fiscal printer -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -149,36 +140,181 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/card_payments_title"
+                    android:text="@string/receipts_title"
                     android:textAppearance="@style/Ordrino.Text.Heading" />
 
-                <TextView
-                    android:id="@+id/text_card_payments_status"
+                <RadioGroup
+                    android:id="@+id/radio_receipts"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="@string/card_payments_checking"
-                    android:textColor="@color/text_primary"
-                    android:textSize="18sp" />
+                    android:layout_marginTop="6dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/button_card_payments"
-                    style="@style/Ordrino.Button.Outlined"
+                    <RadioButton
+                        android:id="@+id/radio_receipts_acube"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/receipts_acube"
+                        android:textSize="18sp" />
+
+                    <RadioButton
+                        android:id="@+id/radio_receipts_epson"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/receipts_epson"
+                        android:textSize="18sp" />
+                </RadioGroup>
+
+                <LinearLayout
+                    android:id="@+id/group_epson"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/card_payments_set_up"
-                    android:visibility="gone"
-                    app:icon="@drawable/ic_card" />
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/epson_ip">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_epson_ip"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:digits="0123456789."
+                            android:inputType="number"
+                            android:minHeight="64dp"
+                            android:textSize="20sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/epson_ip_help"
+                        android:textAppearance="@style/Ordrino.Text.Hint"
+                        android:textSize="15sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_test_printer"
+                        style="@style/Ordrino.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/epson_test" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/epson_departments"
+                        android:textColor="@color/text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/epson_departments_help"
+                        android:textAppearance="@style/Ordrino.Text.Hint"
+                        android:textSize="15sp" />
+
+                    <LinearLayout
+                        android:id="@+id/group_departments"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView
+        <!-- Card payments: Stripe Tap to Pay (Stripe Connect) or the restaurant's own terminal -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            app:cardCornerRadius="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/card_payments_title"
+                    android:textAppearance="@style/Ordrino.Text.Heading" />
+
+                <RadioGroup
+                    android:id="@+id/radio_card_mode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp">
+
+                    <RadioButton
+                        android:id="@+id/radio_card_stripe"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/card_mode_stripe"
+                        android:textSize="18sp" />
+
+                    <RadioButton
+                        android:id="@+id/radio_card_own_terminal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/card_mode_own_terminal"
+                        android:textSize="18sp" />
+                </RadioGroup>
+
+                <LinearLayout
+                    android:id="@+id/group_stripe"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/text_card_payments_status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/card_payments_checking"
+                        android:textColor="@color/text_primary"
+                        android:textSize="18sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_card_payments"
+                        style="@style/Ordrino.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/card_payments_set_up"
+                        android:visibility="gone"
+                        app:icon="@drawable/ic_card" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/text_own_terminal_help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/card_mode_own_terminal_help"
+                    android:textAppearance="@style/Ordrino.Text.Hint"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_save_settings"
+            style="@style/Ordrino.Button.Primary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="@string/settings_receipts_note"
-            android:textAppearance="@style/Ordrino.Text.Hint"
-            android:textSize="15sp" />
+            android:text="@string/save"
+            app:icon="@drawable/ic_check" />
     </LinearLayout>
 </ScrollView>

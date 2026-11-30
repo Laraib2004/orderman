@@ -3,12 +3,16 @@ package com.ordrino.orderman;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
-import android.widget.TextView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.google.firebase.firestore.DocumentReference;
@@ -16,19 +20,34 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Business details printed on fiscal receipts, and the VAT rate used for menu items that have
- * none of their own. Managers only; the Firestore rules allow exactly these fields.
+ * Business details printed on fiscal receipts, the default VAT rate, and how this restaurant
+ * issues receipts (A-Cube or its own Epson printer) and takes cards (Stripe or its own terminal).
+ * Managers only; the Firestore rules allow exactly these fields.
  */
 public class RestaurantSettingsActivity extends BaseActivity {
 
+    // Printer departments the manager can set: VAT code -> label
+    private static final Map<String, String> DEPARTMENT_LABELS = new LinkedHashMap<>();
+    static {
+        DEPARTMENT_LABELS.put("22", "VAT 22%");
+        DEPARTMENT_LABELS.put("10", "VAT 10%");
+        DEPARTMENT_LABELS.put("5", "VAT 5%");
+        DEPARTMENT_LABELS.put("4", "VAT 4%");
+        DEPARTMENT_LABELS.put(EpsonFiscalPrinter.TIP_DEPARTMENT_KEY, "Tips (no VAT)");
+    }
+
     private DocumentReference restaurantRef;
-    private EditText name, address, postalCode, city, province, vatNumber;
+    private EditText name, address, postalCode, city, province, vatNumber, printerIp;
+    private final Map<String, EditText> departmentFields = new HashMap<>();
+    private RadioGroup receipts, cardMode;
     private String backendUrl;
     private String restaurantId;
     private boolean retryStatusOnClick;
+    private boolean stripeStatusLoaded;
     private Spinner defaultVat;
     private Button save;
 
@@ -51,12 +70,21 @@ public class RestaurantSettingsActivity extends BaseActivity {
         city = findViewById(R.id.edit_settings_city);
         province = findViewById(R.id.edit_settings_province);
         vatNumber = findViewById(R.id.edit_settings_vat_number);
+        printerIp = findViewById(R.id.edit_epson_ip);
         defaultVat = findViewById(R.id.spinner_settings_default_vat);
+        receipts = findViewById(R.id.radio_receipts);
+        cardMode = findViewById(R.id.radio_card_mode);
         save = findViewById(R.id.button_save_settings);
 
         ArrayAdapter<VatRate> vatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, VatRate.ALL);
         vatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         defaultVat.setAdapter(vatAdapter);
+        addDepartmentFields();
+
+        receipts.setOnCheckedChangeListener((group, id) -> findViewById(R.id.group_epson)
+                .setVisibility(id == R.id.radio_receipts_epson ? View.VISIBLE : View.GONE));
+        cardMode.setOnCheckedChangeListener((group, id) -> showCardMode(id == R.id.radio_card_stripe));
+        findViewById(R.id.button_test_printer).setOnClickListener(v -> testPrinter());
 
         save.setEnabled(false);
         restaurantRef.get()
@@ -73,10 +101,72 @@ public class RestaurantSettingsActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         // Coming back from the Stripe page: show the new state
-        if (backendUrl != null) loadCardPaymentStatus();
+        if (backendUrl != null && cardMode.getCheckedRadioButtonId() == R.id.radio_card_stripe) loadCardPaymentStatus();
+    }
+
+    private void addDepartmentFields() {
+        LinearLayout group = findViewById(R.id.group_departments);
+        float density = getResources().getDisplayMetrics().density;
+        for (Map.Entry<String, String> entry : DEPARTMENT_LABELS.entrySet()) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(Math.round(56 * density));
+
+            TextView label = new TextView(this);
+            label.setText(entry.getValue());
+            label.setTextSize(18);
+            label.setTextColor(getColor(R.color.text_primary));
+            row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+            EditText number = new EditText(this);
+            number.setInputType(InputType.TYPE_CLASS_NUMBER);
+            number.setTextSize(20);
+            number.setGravity(Gravity.CENTER);
+            number.setHint(EpsonFiscalPrinter.departmentFor(entry.getKey(), null));
+            number.setContentDescription("Printer department for " + entry.getValue());
+            row.addView(number, new LinearLayout.LayoutParams(Math.round(88 * density), LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            departmentFields.put(entry.getKey(), number);
+            group.addView(row);
+        }
+    }
+
+    private void showCardMode(boolean stripe) {
+        findViewById(R.id.group_stripe).setVisibility(stripe ? View.VISIBLE : View.GONE);
+        findViewById(R.id.text_own_terminal_help).setVisibility(stripe ? View.GONE : View.VISIBLE);
+        if (stripe && backendUrl != null && !stripeStatusLoaded) loadCardPaymentStatus();
+    }
+
+    // Asks the printer for its state, without printing anything
+    private void testPrinter() {
+        String ip = text(printerIp);
+        Button test = findViewById(R.id.button_test_printer);
+        if (!EpsonFiscalPrinter.isLocalAddress(ip)) {
+            printerIp.setError(getString(R.string.epson_ip_invalid));
+            return;
+        }
+        test.setEnabled(false);
+        test.setText(R.string.epson_testing);
+        new Thread(() -> {
+            String message;
+            try {
+                EpsonFiscalPrinter.Result result = EpsonFiscalPrinter.checkStatus(ip);
+                message = result.success ? getString(R.string.epson_test_ok) : result.message;
+            } catch (Exception e) {
+                message = getString(R.string.epson_test_failed, e.getMessage());
+            }
+            final String shown = message;
+            runOnUiThread(() -> {
+                test.setEnabled(true);
+                test.setText(R.string.epson_test);
+                Toast.makeText(this, shown, Toast.LENGTH_LONG).show();
+            });
+        }).start();
     }
 
     private void loadCardPaymentStatus() {
+        stripeStatusLoaded = true;
         TextView status = findViewById(R.id.text_card_payments_status);
         Button button = findViewById(R.id.button_card_payments);
         status.setText(R.string.card_payments_checking);
@@ -145,15 +235,30 @@ public class RestaurantSettingsActivity extends BaseActivity {
         province.setText(doc.getString("province"));
         vatNumber.setText(doc.getString("vat_number"));
         defaultVat.setSelection(VatRate.indexOf(doc.getString("default_vat_rate")));
-        save.setEnabled(true);
         backendUrl = doc.getString("api_domain");
-        loadCardPaymentStatus();
+
+        PaymentSettings payments = PaymentSettings.from(doc);
+        receipts.check(payments.printsOnEpson() ? R.id.radio_receipts_epson : R.id.radio_receipts_acube);
+        printerIp.setText(payments.printerIp);
+        for (Map.Entry<String, EditText> field : departmentFields.entrySet()) {
+            String stored = payments.departments.get(field.getKey());
+            if (stored != null) field.getValue().setText(stored);
+        }
+        cardMode.check(payments.usesOwnCardTerminal() ? R.id.radio_card_own_terminal : R.id.radio_card_stripe);
+        showCardMode(!payments.usesOwnCardTerminal());
+        save.setEnabled(true);
     }
 
     private void saveSettings() {
         if (text(name).isEmpty()) {
             name.setError("Please type the restaurant name");
             name.requestFocus();
+            return;
+        }
+        boolean epson = receipts.getCheckedRadioButtonId() == R.id.radio_receipts_epson;
+        if (epson && !EpsonFiscalPrinter.isLocalAddress(text(printerIp))) {
+            printerIp.setError(getString(R.string.epson_ip_invalid));
+            printerIp.requestFocus();
             return;
         }
         Map<String, Object> updates = new HashMap<>();
@@ -164,6 +269,16 @@ public class RestaurantSettingsActivity extends BaseActivity {
         updates.put("province", text(province).toUpperCase());
         updates.put("vat_number", text(vatNumber).toUpperCase().replace(" ", ""));
         updates.put("default_vat_rate", ((VatRate) defaultVat.getSelectedItem()).code);
+        updates.put("receipt_mode", epson ? PaymentSettings.RECEIPTS_EPSON : PaymentSettings.RECEIPTS_ACUBE);
+        updates.put("epson_printer_ip", text(printerIp));
+        Map<String, String> departments = new HashMap<>();
+        for (Map.Entry<String, EditText> field : departmentFields.entrySet()) {
+            String value = text(field.getValue());
+            if (value.matches("\\d{1,2}")) departments.put(field.getKey(), value);
+        }
+        updates.put("epson_departments", departments);
+        updates.put("card_mode", cardMode.getCheckedRadioButtonId() == R.id.radio_card_own_terminal
+                ? PaymentSettings.CARD_OWN_TERMINAL : PaymentSettings.CARD_STRIPE);
 
         save.setEnabled(false);
         restaurantRef.update(updates)

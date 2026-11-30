@@ -1,0 +1,61 @@
+package com.ordrino.orderman;
+
+import com.google.firebase.firestore.DocumentSnapshot;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * How one restaurant takes card payments and issues fiscal receipts, from restaurants/{id}:
+ *
+ *   receipt_mode       "acube" (digital receipt, QR code) | "epson" (own fiscal printer)
+ *   card_mode          "stripe" (Tap to Pay on the phone) | "own_terminal" (e.g. Nexi, amount typed in)
+ *   epson_printer_ip   e.g. "192.168.1.50"
+ *   epson_departments  {"22": "1", "10": "2", "4": "3", "5": "4", "tip": "5"}
+ */
+public final class PaymentSettings {
+
+    public static final String RECEIPTS_ACUBE = "acube";
+    public static final String RECEIPTS_EPSON = "epson";
+    public static final String CARD_STRIPE = "stripe";
+    public static final String CARD_OWN_TERMINAL = "own_terminal";
+
+    public final String receiptMode;
+    public final String cardMode;
+    public final String printerIp;
+    public final Map<String, String> departments;
+
+    private PaymentSettings(String receiptMode, String cardMode, String printerIp, Map<String, String> departments) {
+        this.receiptMode = receiptMode;
+        this.cardMode = cardMode;
+        this.printerIp = printerIp;
+        this.departments = departments;
+    }
+
+    /** Restaurants set up before these settings existed use A-Cube and Stripe. */
+    public static PaymentSettings defaults() {
+        return new PaymentSettings(RECEIPTS_ACUBE, CARD_STRIPE, null, new HashMap<>());
+    }
+
+    public static PaymentSettings from(DocumentSnapshot restaurant) {
+        if (restaurant == null || !restaurant.exists()) return defaults();
+        String receipts = RECEIPTS_EPSON.equals(restaurant.getString("receipt_mode")) ? RECEIPTS_EPSON : RECEIPTS_ACUBE;
+        String card = CARD_OWN_TERMINAL.equals(restaurant.getString("card_mode")) ? CARD_OWN_TERMINAL : CARD_STRIPE;
+        Map<String, String> departments = new HashMap<>();
+        Object stored = restaurant.get("epson_departments");
+        if (stored instanceof Map) {
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) stored).entrySet()) {
+                if (entry.getValue() != null) departments.put(String.valueOf(entry.getKey()), String.valueOf(entry.getValue()));
+            }
+        }
+        return new PaymentSettings(receipts, card, restaurant.getString("epson_printer_ip"), departments);
+    }
+
+    public boolean printsOnEpson() {
+        return RECEIPTS_EPSON.equals(receiptMode);
+    }
+
+    public boolean usesOwnCardTerminal() {
+        return CARD_OWN_TERMINAL.equals(cardMode);
+    }
+}
