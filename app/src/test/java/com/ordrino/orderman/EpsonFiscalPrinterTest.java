@@ -23,7 +23,7 @@ public class EpsonFiscalPrinterTest {
         assertTrue(xml.contains("description=\"Birra\" quantity=\"2\" unitPrice=\"4,50\" department=\"1\""));
         assertTrue(xml.contains("description=\"Pizza Margherita\" quantity=\"1\" unitPrice=\"9,00\" department=\"2\""));
         assertTrue(xml.contains("description=\"MANCIA\" quantity=\"1\" unitPrice=\"1,50\" department=\"5\""));
-        assertTrue(xml.contains("description=\"CONTANTI\" payment=\"19,50\" paymentType=\"0\""));
+        assertTrue(xml.contains("description=\"CONTANTI\" payment=\"19,50\" paymentType=\"0\" index=\"1\""));
         assertTrue(xml.startsWith("<?xml"));
         assertTrue(xml.contains("<beginFiscalReceipt") && xml.contains("<endFiscalReceipt"));
     }
@@ -59,7 +59,12 @@ public class EpsonFiscalPrinterTest {
         assertTrue(EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"2\"></response>").success);
         EpsonFiscalPrinter.Result paper = EpsonFiscalPrinter.parse("<response success=\"false\" code=\"EPTR_REC_EMPTY\" status=\"2\" />");
         assertFalse(paper.success);
-        assertEquals(R.string.epson_out_of_paper, paper.messageRes);
+        assertEquals(R.string.epson_paper_cover_offline, paper.messageRes);
+        // Epson writes this code with a space
+        assertEquals(R.string.epson_error,
+                EpsonFiscalPrinter.parse("<response success=\"false\" code=\"PRINTER ERROR\" status=\"16\" />").messageRes);
+        assertEquals(R.string.epson_did_not_answer,
+                EpsonFiscalPrinter.parse("<response success=\"false\" code=\"LAN_TIME_OUT\" status=\"0\" />").messageRes);
         assertFalse(EpsonFiscalPrinter.parse("<html>404</html>").success);
     }
 

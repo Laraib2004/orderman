@@ -264,7 +264,7 @@
     <string name="epson_no_answer">La stampante non ha risposto in tempo. Lo scontrino POTREBBE essere stato stampato.</string>
     <string name="epson_unknown_answer">La stampante ha dato una risposta sconosciuta.</string>
     <string name="epson_error">Errore della stampante. Controlla carta e coperchio.</string>
-    <string name="epson_out_of_paper">La stampante ha finito la carta.</string>
+    <string name="epson_paper_cover_offline">La stampante non ha carta, ha il coperchio aperto oppure è spenta.</string>
     <string name="epson_did_not_answer">La stampante non ha risposto.</string>
     <string name="epson_refused">La stampante ha rifiutato lo scontrino.</string>
     <string name="epson_refused_code">La stampante ha rifiutato lo scontrino (%1$s).</string>

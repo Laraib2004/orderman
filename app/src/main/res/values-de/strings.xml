@@ -264,7 +264,7 @@
     <string name="epson_no_answer">Der Drucker hat nicht rechtzeitig geantwortet. Der Beleg wurde VIELLEICHT gedruckt.</string>
     <string name="epson_unknown_answer">Der Drucker hat eine unbekannte Antwort gegeben.</string>
     <string name="epson_error">Druckerfehler. Prüfe Papier und Klappe.</string>
-    <string name="epson_out_of_paper">Der Drucker hat kein Papier mehr.</string>
+    <string name="epson_paper_cover_offline">Der Drucker hat kein Papier, die Klappe ist offen oder er ist ausgeschaltet.</string>
     <string name="epson_did_not_answer">Der Drucker hat nicht geantwortet.</string>
     <string name="epson_refused">Der Drucker hat den Beleg abgelehnt.</string>
     <string name="epson_refused_code">Der Drucker hat den Beleg abgelehnt (%1$s).</string>

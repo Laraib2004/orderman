@@ -108,7 +108,7 @@ public final class EpsonFiscalPrinter {
                     .append(total).append("\" paymentType=\"2\" index=\"1\" justification=\"1\" />");
         } else {
             body.append("<printRecTotal operator=\"1\" description=\"CONTANTI\" payment=\"")
-                    .append(total).append("\" paymentType=\"0\" index=\"0\" justification=\"1\" />");
+                    .append(total).append("\" paymentType=\"0\" index=\"1\" justification=\"1\" />");
         }
         body.append("<endFiscalReceipt operator=\"1\" />");
         body.append("</printerFiscalReceipt>");
@@ -202,11 +202,14 @@ public final class EpsonFiscalPrinter {
         return new Result(false, explain(reason), reason);
     }
 
+    // Codes from Epson's "ePOS Fiscal Print Solution Development Guide", chapter 6.2
     private static int explain(String code) {
         switch (code) {
+            case "PRINTER ERROR": // with a space, as the printer sends it
             case "PRINTER_ERROR": return R.string.epson_error;
-            case "EPTR_REC_EMPTY": return R.string.epson_out_of_paper;
-            case "FP_NO_ANSWER": return R.string.epson_did_not_answer;
+            case "EPTR_REC_EMPTY": return R.string.epson_paper_cover_offline;
+            case "FP_NO_ANSWER":
+            case "LAN_TIME_OUT": return R.string.epson_did_not_answer;
             case "": return R.string.epson_refused;
             default: return R.string.epson_refused_code;
         }

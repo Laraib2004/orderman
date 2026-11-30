@@ -338,7 +338,7 @@ Password: %2$s</string>
     <string name="epson_no_answer">The printer did not answer in time. The receipt MAY have printed.</string>
     <string name="epson_unknown_answer">The printer gave an unknown answer.</string>
     <string name="epson_error">Printer error. Check paper and cover.</string>
-    <string name="epson_out_of_paper">The printer is out of paper.</string>
+    <string name="epson_paper_cover_offline">The printer is out of paper, its cover is open or it is switched off.</string>
     <string name="epson_did_not_answer">The printer did not answer.</string>
     <string name="epson_refused">The printer refused the receipt.</string>
     <string name="epson_refused_code">The printer refused the receipt (%1$s).</string>
