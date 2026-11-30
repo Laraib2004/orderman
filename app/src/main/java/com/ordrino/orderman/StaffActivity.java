@@ -127,9 +127,9 @@ public class StaffActivity extends BaseActivity {
             String n = name.getText().toString().trim();
             String e = email.getText().toString().trim();
             String p = password.getText().toString();
-            if (n.isEmpty()) { name.setError("Please type a name"); return; }
-            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) { email.setError("Please type a valid email"); return; }
-            if (p.length() < 8) { password.setError("At least 8 characters"); return; }
+            if (n.isEmpty()) { name.setError(getString(R.string.menu_name_missing)); return; }
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) { email.setError(getString(R.string.staff_email_invalid)); return; }
+            if (p.length() < 8) { password.setError(getString(R.string.staff_password_short)); return; }
 
             String roleValue = role.getCheckedRadioButtonId() == R.id.radio_role_kitchen ? "kitchen_preparer"
                     : role.getCheckedRadioButtonId() == R.id.radio_role_bar ? "barkeeper_preparer"

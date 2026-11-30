@@ -37,12 +37,23 @@ android {
             // ./gradlew installDebug -PuseFirebaseEmulator=true talks to local Firebase emulators
             buildConfigField "boolean", "USE_FIREBASE_EMULATOR",
                     String.valueOf(project.findProperty("useFirebaseEmulator") == "true")
+            // Stripe refuses the real Tap to Pay reader in debuggable apps
+            buildConfigField "boolean", "SIMULATED_CARD_READER", "true"
+        }
+        // ./gradlew installNfcTest: like debug (same signing key, installs over it), but not
+        // debuggable, so the phone's real NFC reader works. Use it with a Stripe TEST key.
+        nfcTest {
+            initWith debug
+            debuggable false
+            matchingFallbacks = ['debug']
+            buildConfigField "boolean", "SIMULATED_CARD_READER", "false"
         }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (releaseKeystore) signingConfig signingConfigs.release
             buildConfigField "boolean", "USE_FIREBASE_EMULATOR", "false"
+            buildConfigField "boolean", "SIMULATED_CARD_READER", "false"
         }
     }
     compileOptions {

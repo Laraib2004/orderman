@@ -52,7 +52,7 @@ public class MenuManagementActivity extends BaseActivity implements CategoryFilt
             menuItemsRef = db.collection("restaurants").document(restaurantId).collection("menuItems");
             Log.d(TAG, "onCreate: menuItemsRef path: " + menuItemsRef.getPath());
         } else {
-            Toast.makeText(this, "Error: Restaurant ID not passed to Menu Management.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_LONG).show();
             Log.e(TAG, "onCreate: Restaurant ID missing from Intent.");
             finish();
             return;
@@ -69,7 +69,7 @@ public class MenuManagementActivity extends BaseActivity implements CategoryFilt
         recyclerViewMenu = findViewById(R.id.recycler_view_menu); // Initialize menu item RecyclerView
         if (recyclerViewMenu == null) {
             Log.e(TAG, "onCreate: RecyclerView with ID recycler_view_menu not found in layout.");
-            Toast.makeText(this, "Layout error: Menu RecyclerView not found.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.menu_load_failed, Toast.LENGTH_LONG).show();
             return;
         }
         // recyclerViewMenu.setHasFixedSize(true); EsLint issue
@@ -78,7 +78,7 @@ public class MenuManagementActivity extends BaseActivity implements CategoryFilt
         recyclerViewCategories = findViewById(R.id.recycler_view_categories);
         if (recyclerViewCategories == null) {
             Log.e(TAG, "onCreate: RecyclerView with ID recycler_view_categories not found in layout.");
-            Toast.makeText(this, "Layout error: Category RecyclerView not found.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.menu_load_failed, Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -100,7 +100,7 @@ public class MenuManagementActivity extends BaseActivity implements CategoryFilt
         Log.d(TAG, "setUpRecyclerViewAndAdapter: Initializing or re-initializing adapter.");
         if (menuItemsRef == null) {
             Log.e(TAG, "setUpRecyclerViewAndAdapter: menuItemsRef is null, cannot create query.");
-            Toast.makeText(this, "Error: Menu items reference not initialized for RecyclerView.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.menu_load_failed, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -185,7 +185,7 @@ public class MenuManagementActivity extends BaseActivity implements CategoryFilt
             Log.d(TAG, "onStart: Menu adapter started listening.");
         } else {
             Log.e(TAG, "onStart: Menu adapter is null. Cannot start listening.");
-            Toast.makeText(this, "Failed to initialize menu list.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.menu_load_failed, Toast.LENGTH_LONG).show();
             finish();
         }
     }

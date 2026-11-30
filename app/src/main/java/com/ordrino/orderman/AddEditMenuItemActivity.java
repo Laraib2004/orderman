@@ -47,33 +47,28 @@ public class AddEditMenuItemActivity extends BaseActivity {
 
     /** Stripe Tax product categories; only shown for tax_mode "stripe". */
     private static final class StripeTaxCode {
-        final String label;
+        final int label;
         final String code;
 
-        StripeTaxCode(String label, String code) {
+        StripeTaxCode(int label, String code) {
             this.label = label;
             this.code = code;
-        }
-
-        @Override
-        public String toString() {
-            return label;
         }
     }
 
     private static final List<StripeTaxCode> STRIPE_TAX_CODES = Arrays.asList(
-            new StripeTaxCode("Food for immediate consumption", "txcd_40060003"),
-            new StripeTaxCode("Soft drinks", "txcd_41040002"),
-            new StripeTaxCode("Ice cream", "txcd_40100004"),
-            new StripeTaxCode("Bottled water", "txcd_41030003"),
-            new StripeTaxCode("Spirits", "txcd_41020002"),
-            new StripeTaxCode("Wine", "txcd_41020003"),
-            new StripeTaxCode("Beer", "txcd_41020001"),
-            new StripeTaxCode("Non-alcoholic beer / wine", "txcd_41052001"),
-            new StripeTaxCode("Coffee, tea, milk drinks", "txcd_41060006"),
-            new StripeTaxCode("Juice, carbonated", "txcd_41040011"),
-            new StripeTaxCode("Juice, still", "txcd_41040024"),
-            new StripeTaxCode("Snacks", "txcd_40070005")
+            new StripeTaxCode(R.string.stripe_tax_food, "txcd_40060003"),
+            new StripeTaxCode(R.string.stripe_tax_soft_drinks, "txcd_41040002"),
+            new StripeTaxCode(R.string.stripe_tax_ice_cream, "txcd_40100004"),
+            new StripeTaxCode(R.string.stripe_tax_water, "txcd_41030003"),
+            new StripeTaxCode(R.string.stripe_tax_spirits, "txcd_41020002"),
+            new StripeTaxCode(R.string.stripe_tax_wine, "txcd_41020003"),
+            new StripeTaxCode(R.string.stripe_tax_beer, "txcd_41020001"),
+            new StripeTaxCode(R.string.stripe_tax_alcohol_free, "txcd_41052001"),
+            new StripeTaxCode(R.string.stripe_tax_coffee, "txcd_41060006"),
+            new StripeTaxCode(R.string.stripe_tax_juice_sparkling, "txcd_41040011"),
+            new StripeTaxCode(R.string.stripe_tax_juice_still, "txcd_41040024"),
+            new StripeTaxCode(R.string.stripe_tax_snacks, "txcd_40070005")
     );
 
     @Override
@@ -83,7 +78,7 @@ public class AddEditMenuItemActivity extends BaseActivity {
 
         restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
         if (restaurantId == null) {
-            Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -101,7 +96,7 @@ public class AddEditMenuItemActivity extends BaseActivity {
         progressBar = findViewById(R.id.progress_bar_loading);
 
         ArrayAdapter<CharSequence> categoryAdapter = ArrayAdapter.createFromResource(this,
-                R.array.category_item, android.R.layout.simple_spinner_item);
+                R.array.category_item_labels, android.R.layout.simple_spinner_item);
         categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerCategory.setAdapter(categoryAdapter);
 
@@ -112,12 +107,14 @@ public class AddEditMenuItemActivity extends BaseActivity {
         stationAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerType.setAdapter(stationAdapter);
 
-        ArrayAdapter<VatRate> vatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, VatRate.ALL);
+        ArrayAdapter<String> vatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, VatRate.labels(this));
         vatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerVatRate.setAdapter(vatAdapter);
         spinnerVatRate.setSelection(VatRate.indexOf(VatRate.DEFAULT_CODE));
 
-        ArrayAdapter<StripeTaxCode> taxCodeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, STRIPE_TAX_CODES);
+        List<String> taxCodeLabels = new java.util.ArrayList<>();
+        for (StripeTaxCode taxCode : STRIPE_TAX_CODES) taxCodeLabels.add(getString(taxCode.label));
+        ArrayAdapter<String> taxCodeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, taxCodeLabels);
         taxCodeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerTaxCode.setAdapter(taxCodeAdapter);
 
@@ -127,7 +124,7 @@ public class AddEditMenuItemActivity extends BaseActivity {
             editTextName.setText(currentMenuItem.getName());
             editTextDescription.setText(currentMenuItem.getDescription());
             editTextPrice.setText(String.format(Locale.ITALY, "%.2f", currentMenuItem.getPrice()));
-            spinnerCategory.setSelection(Math.max(0, categoryAdapter.getPosition(currentMenuItem.getCategory())));
+            spinnerCategory.setSelection(Math.max(0, categoryKeys().indexOf(currentMenuItem.getCategory())));
             spinnerType.setSelection(Math.max(0, java.util.Arrays.asList(Station.ALL).indexOf(Station.of(currentMenuItem))));
             switchAvailable.setChecked(currentMenuItem.isAvailable());
             if (currentMenuItem.getVatRate() != null) {
@@ -151,18 +148,18 @@ public class AddEditMenuItemActivity extends BaseActivity {
     // Orders already on a bill keep their own copy of name and price, so deleting is safe
     private void confirmDelete() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Delete " + currentMenuItem.getName() + "?")
-                .setMessage("It will no longer appear on the menu. Tip: to hide it only for today, switch off \"Can be ordered right now\" instead.")
-                .setPositiveButton("Delete", (d, w) -> {
+                .setTitle(getString(R.string.menu_delete_title, currentMenuItem.getName()))
+                .setMessage(R.string.menu_delete_message)
+                .setPositiveButton(R.string.delete, (d, w) -> {
                     setSaving(true);
                     menuItemsRef.document(currentMenuItem.getId()).delete()
                             .addOnSuccessListener(r -> {
-                                Toast.makeText(this, "Deleted: " + currentMenuItem.getName(), Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, getString(R.string.menu_deleted, currentMenuItem.getName()), Toast.LENGTH_SHORT).show();
                                 finish();
                             })
                             .addOnFailureListener(e -> {
                                 setSaving(false);
-                                Toast.makeText(this, "Not deleted: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                Toast.makeText(this, getString(R.string.menu_not_deleted, e.getMessage()), Toast.LENGTH_LONG).show();
                             });
                 })
                 .setNegativeButton(R.string.cancel, null)
@@ -184,7 +181,7 @@ public class AddEditMenuItemActivity extends BaseActivity {
         String name = editTextName.getText().toString().trim();
         String priceText = editTextPrice.getText().toString().trim();
         if (name.isEmpty()) {
-            editTextName.setError("Please type a name");
+            editTextName.setError(getString(R.string.menu_name_missing));
             editTextName.requestFocus();
             return;
         }
@@ -195,7 +192,7 @@ public class AddEditMenuItemActivity extends BaseActivity {
             price = -1;
         }
         if (price <= 0) {
-            editTextPrice.setError("Please type a price, for example 9,50");
+            editTextPrice.setError(getString(R.string.menu_price_missing));
             editTextPrice.requestFocus();
             return;
         }
@@ -204,14 +201,14 @@ public class AddEditMenuItemActivity extends BaseActivity {
         item.setName(name);
         item.setDescription(editTextDescription.getText().toString().trim());
         item.setPrice(price);
-        item.setCategory(spinnerCategory.getSelectedItem().toString());
+        item.setCategory(categoryKeys().get(spinnerCategory.getSelectedItemPosition()));
         String station = Station.ALL[spinnerType.getSelectedItemPosition()];
         item.setStation(station);
         // Older app versions still look at the type
         item.setType(Station.BAR.equals(station) ? "Drink" : "Food");
         item.setAvailable(switchAvailable.isChecked());
-        item.setVatRate(((VatRate) spinnerVatRate.getSelectedItem()).code);
-        if (usesStripeTax) item.setTaxCode(((StripeTaxCode) spinnerTaxCode.getSelectedItem()).code);
+        item.setVatRate(VatRate.ALL.get(spinnerVatRate.getSelectedItemPosition()).code);
+        if (usesStripeTax) item.setTaxCode(STRIPE_TAX_CODES.get(spinnerTaxCode.getSelectedItemPosition()).code);
 
         setSaving(true);
         if (!usesStripeTax) {
@@ -229,7 +226,7 @@ public class AddEditMenuItemActivity extends BaseActivity {
                     @Override
                     public void onFailure(Exception e) {
                         setSaving(false);
-                        Toast.makeText(AddEditMenuItemActivity.this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        Toast.makeText(AddEditMenuItemActivity.this, getString(R.string.not_saved, e.getMessage()), Toast.LENGTH_LONG).show();
                     }
                 });
     }
@@ -239,13 +236,18 @@ public class AddEditMenuItemActivity extends BaseActivity {
                 ? menuItemsRef.add(item)
                 : menuItemsRef.document(item.getId()).set(item);
         write.addOnSuccessListener(r -> {
-                    Toast.makeText(this, "Saved: " + item.getName(), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.saved_item, item.getName()), Toast.LENGTH_SHORT).show();
                     finish();
                 })
                 .addOnFailureListener(e -> {
                     setSaving(false);
-                    Toast.makeText(this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.not_saved, e.getMessage()), Toast.LENGTH_LONG).show();
                 });
+    }
+
+    // The English category names stored in Firestore, in the order of the spinner's labels
+    private List<String> categoryKeys() {
+        return Arrays.asList(getResources().getStringArray(R.array.category_item));
     }
 
     private void setSaving(boolean saving) {

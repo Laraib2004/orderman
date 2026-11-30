@@ -50,6 +50,7 @@ public class LoginActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
 
         loginButton.setOnClickListener(v -> loginUser());
+        findViewById(R.id.button_language).setOnClickListener(v -> Lang.choose(this));
         // "Done" on the keyboard signs in, so nobody has to find the button behind the keyboard
         passwordEditText.setOnEditorActionListener((v, actionId, event) -> {
             loginUser();
@@ -79,8 +80,7 @@ public class LoginActivity extends AppCompatActivity {
         String password = passwordEditText.getText().toString().trim();
 
         if (email.isEmpty() || password.isEmpty()) {
-            Toast.makeText(LoginActivity.this, "Please type your email and your password.",
-                    Toast.LENGTH_SHORT).show();
+            Toast.makeText(LoginActivity.this, R.string.login_missing, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -95,7 +95,7 @@ public class LoginActivity extends AppCompatActivity {
                             fetchUserRestaurantAndRole(user.getUid());
                         } else {
                             hideProgressBar();
-                            Toast.makeText(LoginActivity.this, "Authentication failed: User is null.",
+                            Toast.makeText(LoginActivity.this, getString(R.string.login_failed, ""),
                                     Toast.LENGTH_SHORT).show();
                         }
                     } else {
@@ -109,17 +109,17 @@ public class LoginActivity extends AppCompatActivity {
 
     // Firebase's own messages ("There is no user record corresponding to this identifier...")
     // mean nothing to restaurant staff.
-    private static String loginErrorMessage(Exception e) {
+    private String loginErrorMessage(Exception e) {
         if (e instanceof FirebaseAuthInvalidUserException) {
-            return "No account found for this email. Ask your restaurant manager to create one.";
+            return getString(R.string.login_no_account);
         }
         if (e instanceof FirebaseAuthInvalidCredentialsException) {
-            return "Wrong email or password.";
+            return getString(R.string.login_wrong_password);
         }
         if (e instanceof FirebaseNetworkException) {
-            return "No internet connection. Check Wi-Fi and try again.";
+            return getString(R.string.no_internet);
         }
-        return "Login failed: " + (e != null ? e.getMessage() : "unknown error");
+        return getString(R.string.login_failed, e != null ? e.getMessage() : getString(R.string.unknown_error));
     }
 
     private void fetchUserRestaurantAndRole(String userId) {
@@ -135,18 +135,18 @@ public class LoginActivity extends AppCompatActivity {
                             if (role != null && restaurantId != null) {
                                 redirectBasedOnRole(role, restaurantId); // Pass restaurantId
                             } else {
-                                Toast.makeText(LoginActivity.this, "User role or restaurant ID not found.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(LoginActivity.this, R.string.login_no_restaurant, Toast.LENGTH_LONG).show();
                                 Log.e(TAG, "User role (" + role + ") or restaurantId (" + restaurantId + ") is null for UID: " + userId);
                                 mAuth.signOut();
                             }
                         } else {
-                            Toast.makeText(LoginActivity.this, "User data not found. Please contact admin.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(LoginActivity.this, R.string.login_no_restaurant, Toast.LENGTH_LONG).show();
                             Log.e(TAG, "User document does not exist in Firestore for UID: " + userId);
                             mAuth.signOut();
                         }
                     } else {
                         Log.e(TAG, "Error getting user document: ", task.getException());
-                        Toast.makeText(LoginActivity.this, "Failed to retrieve user data. Please try again.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(LoginActivity.this, R.string.login_load_failed, Toast.LENGTH_SHORT).show();
                         mAuth.signOut();
                     }
                 });
@@ -161,7 +161,7 @@ public class LoginActivity extends AppCompatActivity {
             case "pizzeria_preparer":
                 break;
             default:
-                Toast.makeText(LoginActivity.this, "This account has no role in the app. Please contact your manager.", Toast.LENGTH_LONG).show();
+                Toast.makeText(LoginActivity.this, R.string.login_no_role, Toast.LENGTH_LONG).show();
                 mAuth.signOut();
                 return;
         }

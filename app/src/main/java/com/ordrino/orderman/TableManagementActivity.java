@@ -38,7 +38,7 @@ public class TableManagementActivity extends BaseActivity {
 
         restaurantId = getIntent().getStringExtra(LoginActivity.EXTRA_RESTAURANT_ID);
         if (restaurantId == null) {
-            Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_LONG).show();
             finish();
             return;
         }

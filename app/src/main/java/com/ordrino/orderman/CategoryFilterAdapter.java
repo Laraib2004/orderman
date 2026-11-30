@@ -50,7 +50,9 @@ public class CategoryFilterAdapter extends RecyclerView.Adapter<CategoryFilterAd
     @Override
     public void onBindViewHolder(@NonNull CategoryViewHolder holder, int position) {
         String category = categories.get(position);
-        holder.textViewCategoryChip.setText(category);
+        // Filtering uses the stored English name; the chip shows it in the app's language
+        holder.textViewCategoryChip.setText(Lang.label(holder.itemView.getContext(),
+                R.array.category_item, R.array.category_item_labels, category));
 
         // Set selected state for the TextView based on whether it's in the selectedCategories set
         holder.textViewCategoryChip.setSelected(selectedCategories.contains(category));

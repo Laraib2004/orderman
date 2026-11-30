@@ -176,7 +176,7 @@ public class OrderTakingActivity extends BaseActivity
             setUpMenuRecyclerView();
 
         } else {
-            Toast.makeText(this, "Please open the table again.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.open_table_again, Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -193,9 +193,9 @@ public class OrderTakingActivity extends BaseActivity
                 summaryIntent.putExtra(EXTRA_TABLE_TOTAL_PRICE, currentTableTotalPrice);
                 startActivity(summaryIntent);
             } else if (!pendingOrderItems.isEmpty()) {
-                Toast.makeText(this, "Tap \"Send to kitchen\" first, then the items are on the bill.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.order_send_first, Toast.LENGTH_LONG).show();
             } else {
-                Toast.makeText(this, "Nothing on the bill yet.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.order_bill_empty, Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -216,11 +216,11 @@ public class OrderTakingActivity extends BaseActivity
                     return;
                 }
                 new MaterialAlertDialogBuilder(OrderTakingActivity.this)
-                        .setTitle("Send the new items?")
-                        .setMessage(pendingCount() + " item(s) have not been sent to the kitchen yet.")
-                        .setPositiveButton("Send now", (d, w) -> sendOrderToFirestore())
-                        .setNegativeButton("Throw away", (d, w) -> finish())
-                        .setNeutralButton("Stay here", null)
+                        .setTitle(R.string.order_leave_title)
+                        .setMessage(getString(R.string.order_leave_message, pendingCount()))
+                        .setPositiveButton(R.string.order_leave_send, (d, w) -> sendOrderToFirestore())
+                        .setNegativeButton(R.string.order_leave_discard, (d, w) -> finish())
+                        .setNeutralButton(R.string.order_leave_stay, null)
                         .show();
             }
         });
@@ -447,13 +447,13 @@ public class OrderTakingActivity extends BaseActivity
         showLoading(true);
 
         if (FirebaseAuth.getInstance().getCurrentUser() == null) {
-            Toast.makeText(this, "Not logged in!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_SHORT).show();
             showLoading(false);
             return;
         }
 
         if (pendingOrderItems.isEmpty()) {
-            Toast.makeText(this, "No items to send.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.order_nothing_to_send, Toast.LENGTH_SHORT).show();
             showLoading(false);
             return;
         }
@@ -506,7 +506,7 @@ public class OrderTakingActivity extends BaseActivity
         sent.addOnFailureListener(e -> {
             // Only a refusal (e.g. no permission) ends up here, never missing internet
             Log.e(TAG, "Order refused", e);
-            Toast.makeText(this, "The order was refused: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.order_refused, e.getMessage()), Toast.LENGTH_LONG).show();
         });
 
         // The order is safe on this phone from now on: clear the screen right away

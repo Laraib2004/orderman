@@ -34,7 +34,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayHomeAsUpEnabled(true);
-            actionBar.setHomeActionContentDescription("Back");
+            actionBar.setHomeActionContentDescription(R.string.back);
         }
     }
 

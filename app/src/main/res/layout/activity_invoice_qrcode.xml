@@ -16,7 +16,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="Paid. Thank you!"
+            android:text="@string/receipt_paid"
             android:textColor="@color/free"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="Show this to the guest. They scan it with their phone camera to get the receipt."
+            android:text="@string/receipt_show_guest"
             android:textAppearance="@style/Ordrino.Text.Hint"
             android:textSize="19sp" />
 
@@ -36,7 +36,7 @@
             android:layout_height="300dp"
             android:layout_marginTop="20dp"
             android:background="@color/white"
-            android:contentDescription="QR code of the receipt"
+            android:contentDescription="@string/receipt_qr_desc"
             android:padding="8dp" />
 
         <com.google.android.material.button.MaterialButton
@@ -45,7 +45,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            android:text="Done"
+            android:text="@string/done"
             app:icon="@drawable/ic_check" />
 
         <com.google.android.material.button.MaterialButton
@@ -54,6 +54,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Cancel this receipt (storno)" />
+            android:text="@string/storno_button" />
     </LinearLayout>
 </ScrollView>

@@ -66,7 +66,7 @@ public class OrderQueueActivity extends BaseActivity {
         if (getIntent().hasExtra(EXTRA_RESTAURANT_ID)) {
             restaurantId = getIntent().getStringExtra(EXTRA_RESTAURANT_ID);
         } else {
-            Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -202,7 +202,7 @@ public class OrderQueueActivity extends BaseActivity {
                 newStatus = "Served";
                 break;
             default:
-                Toast.makeText(this, "Order is already served!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.ticket_already_served, Toast.LENGTH_SHORT).show();
                 return;
         }
 
@@ -211,7 +211,7 @@ public class OrderQueueActivity extends BaseActivity {
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error updating document", e);
                     adapter.notifyDataSetChanged(); // re-enable the button
-                    Toast.makeText(this, "Could not update the order: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.ticket_update_failed, e.getMessage()), Toast.LENGTH_LONG).show();
                 });
     }
 

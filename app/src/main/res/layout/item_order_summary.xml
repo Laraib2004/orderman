@@ -83,7 +83,7 @@
                 style="@style/Ordrino.Button.Round.Light"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
-                android:contentDescription="One less on the bill"
+                android:contentDescription="@string/bill_one_less"
                 app:icon="@drawable/ic_remove" />
 
             <com.google.android.material.button.MaterialButton
@@ -92,7 +92,7 @@
                 android:layout_width="52dp"
                 android:layout_height="52dp"
                 android:layout_marginStart="10dp"
-                android:contentDescription="One more on the bill"
+                android:contentDescription="@string/bill_one_more"
                 app:icon="@drawable/ic_add" />
 
             <com.google.android.material.button.MaterialButton
@@ -101,7 +101,7 @@
                 android:layout_width="52dp"
                 android:layout_height="52dp"
                 android:layout_marginStart="10dp"
-                android:contentDescription="Remove from the bill"
+                android:contentDescription="@string/bill_remove"
                 app:backgroundTint="@color/busy_light"
                 app:icon="@drawable/ic_delete"
                 app:iconTint="@color/danger" />
@@ -133,7 +133,7 @@
                 style="@style/Ordrino.Button.Round.Light"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
-                android:contentDescription="Pay one less"
+                android:contentDescription="@string/bill_pay_one_less"
                 app:icon="@drawable/ic_remove" />
 
             <TextView
@@ -152,7 +152,7 @@
                 style="@style/Ordrino.Button.Round"
                 android:layout_width="52dp"
                 android:layout_height="52dp"
-                android:contentDescription="Pay one more"
+                android:contentDescription="@string/bill_pay_one_more"
                 app:backgroundTint="@color/free"
                 app:icon="@drawable/ic_add" />
         </LinearLayout>

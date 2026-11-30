@@ -91,7 +91,7 @@
             style="@style/Ordrino.Button.Round.Light"
             android:layout_width="56dp"
             android:layout_height="56dp"
-            android:contentDescription="One less"
+            android:contentDescription="@string/menu_one_less"
             android:enabled="false"
             app:icon="@drawable/ic_remove" />
 
@@ -111,7 +111,7 @@
             style="@style/Ordrino.Button.Round"
             android:layout_width="56dp"
             android:layout_height="56dp"
-            android:contentDescription="One more"
+            android:contentDescription="@string/menu_one_more"
             app:icon="@drawable/ic_add" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

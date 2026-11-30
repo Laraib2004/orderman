@@ -17,7 +17,7 @@
             android:paddingStart="20dp"
             android:paddingTop="16dp"
             android:paddingEnd="20dp"
-            android:text="Tap a dish or drink to change its price, VAT or availability."
+            android:text="@string/menu_hint"
             android:textAppearance="@style/Ordrino.Text.Hint" />
 
         <androidx.recyclerview.widget.RecyclerView

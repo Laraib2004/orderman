@@ -1,5 +1,7 @@
 package com.ordrino.orderman;
 
+import android.content.Context;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -55,6 +57,21 @@ public final class EpsonFiscalPrinter {
     public static final class NoAnswerException extends IOException {
         NoAnswerException() {
             super("The printer did not answer in time. The receipt MAY have printed.");
+        }
+    }
+
+    /** A printer error in the app's language, for staff. */
+    public static String describe(Context context, Exception e) {
+        if (e instanceof UnreachableException) return context.getString(R.string.epson_unreachable);
+        if (e instanceof NoAnswerException) return context.getString(R.string.epson_no_answer);
+        if (e instanceof NotLocalException) return context.getString(R.string.epson_ip_not_local);
+        return e.getMessage();
+    }
+
+    /** The address is not on the restaurant's own network. */
+    public static final class NotLocalException extends IOException {
+        NotLocalException() {
+            super("The printer address must be a local network address like 192.168.1.50.");
         }
     }
     private static final int MAX_DESCRIPTION = 38; // printer line width
@@ -149,11 +166,18 @@ public final class EpsonFiscalPrinter {
     /** Result of one printer request. */
     public static final class Result {
         public final boolean success;
-        public final String message;
+        /** Text resource explaining a failure; {@link #code} fills in R.string.epson_refused_code */
+        public final int messageRes;
+        public final String code;
 
-        Result(boolean success, String message) {
+        Result(boolean success, int messageRes, String code) {
             this.success = success;
-            this.message = message;
+            this.messageRes = messageRes;
+            this.code = code;
+        }
+
+        public String message(Context context) {
+            return context.getString(messageRes, code);
         }
     }
 
@@ -171,20 +195,20 @@ public final class EpsonFiscalPrinter {
     // The answer looks like <response success="true" code="" status="2">...</response>
     static Result parse(String response) {
         Matcher success = Pattern.compile("<response[^>]*success=\"(true|false)\"").matcher(response);
-        if (!success.find()) return new Result(false, "The printer gave an unknown answer.");
-        if ("true".equals(success.group(1))) return new Result(true, "OK");
+        if (!success.find()) return new Result(false, R.string.epson_unknown_answer, "");
+        if ("true".equals(success.group(1))) return new Result(true, R.string.epson_test_ok, "");
         Matcher code = Pattern.compile("code=\"([^\"]*)\"").matcher(response);
         String reason = code.find() ? code.group(1) : "";
-        return new Result(false, explain(reason));
+        return new Result(false, explain(reason), reason);
     }
 
-    private static String explain(String code) {
+    private static int explain(String code) {
         switch (code) {
-            case "PRINTER_ERROR": return "Printer error. Check paper and cover.";
-            case "EPTR_REC_EMPTY": return "The printer is out of paper.";
-            case "FP_NO_ANSWER": return "The printer did not answer.";
-            case "": return "The printer refused the receipt.";
-            default: return "The printer refused the receipt (" + code + ").";
+            case "PRINTER_ERROR": return R.string.epson_error;
+            case "EPTR_REC_EMPTY": return R.string.epson_out_of_paper;
+            case "FP_NO_ANSWER": return R.string.epson_did_not_answer;
+            case "": return R.string.epson_refused;
+            default: return R.string.epson_refused_code;
         }
     }
 
@@ -195,7 +219,7 @@ public final class EpsonFiscalPrinter {
      */
     static String post(String printerIp, String xml) throws IOException {
         if (!isLocalAddress(printerIp)) {
-            throw new IOException("The printer address must be a local network address like 192.168.1.50.");
+            throw new NotLocalException();
         }
         byte[] body = xml.getBytes(StandardCharsets.UTF_8);
         String header = "POST " + PATH + " HTTP/1.1\r\n"

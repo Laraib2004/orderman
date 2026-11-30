@@ -20,7 +20,7 @@
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Tip (optional, e.g. 2,00)">
+        android:hint="@string/tip_hint">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/et_tip_amount"

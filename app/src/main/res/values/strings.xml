@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ordrino</string>
+    <string name="app_name" translatable="false">Ordrino</string>
 
     <!-- Login -->
     <string name="login_title">Welcome</string>
@@ -190,28 +190,31 @@ Password: %2$s</string>
     <string name="cancel">Cancel</string>
     <string name="no_internet">No internet connection. Check the Wi-Fi and try again.</string>
 
-    <string-array name="menu_categories">
-        <item>Appetizers</item>
-        <item>Main Course</item>
-        <item>Desserts</item>
-        <item>Drinks</item>
-        <item>Breakfast</item>
-        <item>Sides</item>
-        <item>Other</item>
-    </string-array>
-
-    <string-array name="table_statuses">
+    <!-- Stored in Firestore exactly like this (keep English, keep the order); the *_labels
+         arrays next to them are what people see, in the app's language -->
+    <string-array name="table_statuses" translatable="false">
         <item>Available</item>
         <item>Occupied</item>
         <item>Reserved</item>
         <item>Cleaning</item>
     </string-array>
-    <string-array name="table_section">
+    <string-array name="table_statuses_labels">
+        <item>Free</item>
+        <item>Occupied</item>
+        <item>Reserved</item>
+        <item>Being cleaned</item>
+    </string-array>
+    <string-array name="table_section" translatable="false">
         <item>Indoor</item>
         <item>Outdoor</item>
         <item>Bar</item>
     </string-array>
-    <string-array name="category_item">
+    <string-array name="table_section_labels">
+        <item>Indoor</item>
+        <item>Outdoor</item>
+        <item>Bar</item>
+    </string-array>
+    <string-array name="category_item" translatable="false">
         <item>Snack</item>
         <item>Appetizer</item>
         <item>Main Course</item>
@@ -222,8 +225,238 @@ Password: %2$s</string>
         <item>Beer</item>
         <item>Ice cream</item>
     </string-array>
-    <string-array name="type_item">
-        <item>Food</item>
-        <item>Drink</item>
+    <string-array name="category_item_labels">
+        <item>Snack</item>
+        <item>Starter</item>
+        <item>Main course</item>
+        <item>Dessert</item>
+        <item>Water</item>
+        <item>Soft drink</item>
+        <item>Wine</item>
+        <item>Beer</item>
+        <item>Ice cream</item>
     </string-array>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="ok">OK</string>
+    <string name="open_table_again">Please open the table again.</string>
+    <string name="bill_no_items_returned">Error: no items came back after the payment.</string>
+    <string name="card_payment_cancelled">The card payment was cancelled or failed.</string>
+    <string name="bill_choose_first">First choose what is paid: tap \"Select everything\" or the green +.</string>
+    <string name="no_nfc_title">Card payments not available</string>
+    <string name="no_nfc_message">This phone has no NFC, so it can\'t take contactless cards. Use Cash, or take the card payment on an NFC phone.</string>
+    <string name="nfc_off_title">Turn on NFC</string>
+    <string name="nfc_off_message">Card payments need NFC. Do you want to turn it on now?</string>
+    <string name="move_choose_first">First choose what to move with the green +, then tap \"Move to table\".</string>
+    <string name="move_no_tables">There is no other table to move to.</string>
+    <string name="move_title">Move to which table?</string>
+    <string name="tables_load_failed">Could not load the tables.</string>
+    <string name="moved_to_table">Moved to Table %1$d.</string>
+    <string name="move_failed">Could not move the items: %1$s</string>
+    <string name="to_pay">To pay: €%1$.2f</string>
+    <string name="pay_cash_title">Cash payment</string>
+    <string name="pay_continue_to_card">Continue to card</string>
+    <string name="pay_cash_received">Cash received</string>
+    <string name="tip_invalid">The tip \"%1$s\" is not a valid amount.</string>
+    <string name="own_terminal_title">Card: €%1$.2f</string>
+    <string name="own_terminal_steps">1. Type €%1$.2f on your card terminal.\n2. Let the guest pay.\n3. When the terminal says APPROVED, tap \"Card payment approved\".</string>
+    <string name="own_terminal_approved">Card payment approved</string>
+    <string name="own_terminal_failed">Payment failed</string>
+    <string name="epson_paid_printing">Paid. The receipt is printing.</string>
+    <string name="epson_check_title">Did a receipt come out of the printer?</string>
+    <string name="epson_check_message">%1$s\n\nLook at the printer before printing again, so the receipt is not issued twice. Check that it is on, has paper and is on the same Wi-Fi.</string>
+    <string name="epson_print_again">No, print again</string>
+    <string name="epson_it_printed">Yes, it printed</string>
+    <string name="not_paid">Not paid</string>
+    <string name="no_receipt_title">No fiscal receipt issued</string>
+    <string name="no_receipt_message">The payment was recorded, but the fiscal receipt failed:\n\n%1$s\n\nIssue the receipt by hand.</string>
+    <string name="payment_recorded">Payment recorded.</string>
+    <string name="payment_not_confirmed">Payment not confirmed</string>
+    <string name="payment_retry_no_double_receipt">%1$s\n\nCheck the internet and tap \"Try again\". No second receipt will be issued.</string>
+    <string name="bill_total">Total on the bill: €%1$.2f</string>
+    <string name="item_removed">%1$s was taken off the order.</string>
+    <string name="order_change_failed">Could not change the order: %1$s</string>
+    <string name="item_no_longer_on_order">This item is no longer on the order.</string>
+    <string name="remove_item_title">Take off the order?</string>
+    <string name="remove_item_message">Take %1$s off the order? The kitchen or bar stops preparing it.</string>
+    <string name="payment_finalized">Payment of €%1$.2f recorded.</string>
+    <string name="payment_finalize_failed">Could not close the payment: %1$s</string>
+    <string name="order_finalized">Table %1$d is free again.</string>
+    <string name="order_finalize_failed">Could not close the table: %1$s</string>
+    <string name="receipt_paid">Paid. Thank you!</string>
+    <string name="receipt_show_guest">Show this to the guest. They scan it with their phone camera to get the receipt.</string>
+    <string name="receipt_qr_desc">QR code of the receipt</string>
+    <string name="done">Done</string>
+    <string name="storno_button">Cancel this receipt (storno)</string>
+    <string name="storno_done">This receipt was cancelled</string>
+    <string name="storno_cancelling">Cancelling…</string>
+    <string name="storno_title">Cancel this receipt?</string>
+    <string name="storno_message_stripe">The cancellation is sent to the Agenzia delle Entrate.\n\nThis does NOT give the money back to the card. Refund the payment in Stripe.</string>
+    <string name="storno_message_own_terminal">The cancellation is sent to the Agenzia delle Entrate.\n\nThis does NOT give the money back to the card. Refund the guest on your card terminal.</string>
+    <string name="storno_message_cash">The cancellation is sent to the Agenzia delle Entrate.\n\nGive the cash back to the guest.</string>
+    <string name="storno_message_unknown">The cancellation is sent to the Agenzia delle Entrate.\n\nThis does NOT give any money back: return cash by hand, and refund card payments on your card terminal or in Stripe.</string>
+    <string name="storno_yes">Yes, cancel it</string>
+    <string name="storno_no">No, keep it</string>
+    <string name="storno_success">Receipt cancelled.</string>
+    <string name="storno_failed">Not cancelled: %1$s</string>
+    <string name="storno_saved_failed">Cancelled, but the receipt list on this phone was not updated.</string>
+    <string name="server_not_ready">Still connecting to the server. Please try again in a moment.</string>
+    <string name="receipt_missing">This receipt could not be opened.</string>
+    <string name="receipt_label">Receipt %1$d</string>
+    <string name="receipt_label_voided">Receipt %1$d (cancelled)</string>
+    <string name="receipt_no_date">No date</string>
+    <string name="receipts_past">Past receipts</string>
+    <string name="receipts_clear">Clear all</string>
+    <string name="receipts_clear_title">Clear the receipt list?</string>
+    <string name="receipts_clear_message">Do this only after closing for the day: it cannot be undone. The receipts themselves stay valid; only this list on the phones is emptied.</string>
+    <string name="receipts_none">There are no receipts to clear.</string>
+    <string name="receipts_cleared">The list was cleared.</string>
+    <string name="receipts_clear_failed">Could not clear the list.</string>
+    <string name="receipt_icon_desc">Receipt</string>
+    <string name="order_info_missing">The order details are missing. Please open the table again.</string>
+    <string name="card_already_paid">This payment was already completed.</string>
+    <string name="card_prepare_failed">Could not prepare the card payment: %1$s</string>
+    <string name="card_payment_failed">Payment failed: %1$s</string>
+    <string name="card_cancelled_or_failed">Payment cancelled or failed.</string>
+    <string name="card_start_failed">Could not start the card payment. Check the internet.</string>
+    <string name="card_not_confirmed_title">Payment not confirmed yet</string>
+    <string name="card_not_confirmed_message">The card was accepted, but the server did not confirm the payment (%1$s).\n\nCheck the internet and tap \"Try again\". The card will NOT be charged twice.</string>
+    <string name="close">Close</string>
+    <string name="card_not_confirmed_closed">Not confirmed. Pay again with the same items: the card will not be charged twice.</string>
+    <string name="card_charged_no_receipt">Card charged, but NO fiscal receipt was issued: %1$s\nIssue the receipt by hand.</string>
+    <string name="paid">Paid.</string>
+    <string name="card_holding">Hold the card against the back of the phone…</string>
+    <string name="vat_10" formatted="false">10% – food and drinks served in the restaurant</string>
+    <string name="vat_22" formatted="false">22% – standard rate (e.g. merchandise, goods to take away)</string>
+    <string name="vat_5" formatted="false">5% – reduced rate</string>
+    <string name="vat_4" formatted="false">4% – basic foods (e.g. bread, milk to take away)</string>
+    <string name="vat_short">VAT %1$s%%</string>
+    <string name="vat_tips">Tips (no VAT)</string>
+    <string name="epson_department_desc">Printer department for %1$s</string>
+    <string name="epson_test_title">Printer test</string>
+    <string name="epson_unreachable">The printer could not be reached, so nothing was printed.</string>
+    <string name="epson_no_answer">The printer did not answer in time. The receipt MAY have printed.</string>
+    <string name="epson_unknown_answer">The printer gave an unknown answer.</string>
+    <string name="epson_error">Printer error. Check paper and cover.</string>
+    <string name="epson_out_of_paper">The printer is out of paper.</string>
+    <string name="epson_did_not_answer">The printer did not answer.</string>
+    <string name="epson_refused">The printer refused the receipt.</string>
+    <string name="epson_refused_code">The printer refused the receipt (%1$s).</string>
+    <string name="epson_ip_not_local">The printer address must be a local network address like 192.168.1.50.</string>
+    <string name="settings_load_failed">Could not load: %1$s</string>
+    <string name="settings_name_missing">Please type the restaurant name</string>
+    <string name="not_saved">Not saved: %1$s</string>
+    <string name="language_button">Language</string>
+    <string name="language_title">Language</string>
+    <string name="language_phone">Same as the phone</string>
+    <string name="sign_in_again">Please sign in again.</string>
+    <string name="back">Back</string>
+    <string name="delete">Delete</string>
+    <string name="signed_out">You are signed out. Please sign in again.</string>
+    <string name="server_error_code">The server answered with error %1$d. Please try again.</string>
+    <string name="unknown_error">unknown error</string>
+    <string name="server_bad_answer">The server gave an unexpected answer.</string>
+    <string name="restaurant_not_found">The restaurant settings were not found.</string>
+    <string name="login_missing">Please type your email and your password.</string>
+    <string name="login_no_account">No account found for this email. Ask your restaurant manager to create one.</string>
+    <string name="login_wrong_password">Wrong email or password.</string>
+    <string name="login_failed">Sign-in failed: %1$s</string>
+    <string name="login_no_restaurant">This account is not linked to a restaurant. Please contact your manager.</string>
+    <string name="login_load_failed">Could not load your account. Please try again.</string>
+    <string name="login_no_role">This account has no role in the app. Please contact your manager.</string>
+    <string name="menu_delete_title">Delete %1$s?</string>
+    <string name="menu_delete_message">It will no longer appear on the menu. Tip: to hide it only for today, switch off \"Can be ordered right now\" instead.</string>
+    <string name="menu_deleted">Deleted: %1$s</string>
+    <string name="menu_not_deleted">Not deleted: %1$s</string>
+    <string name="menu_name_missing">Please type a name</string>
+    <string name="menu_price_missing">Please type a price, for example 9,50</string>
+    <string name="saved_item">Saved: %1$s</string>
+    <string name="menu_delete_button">Delete from the menu</string>
+    <string name="menu_hint">Tap a dish or drink to change its price, VAT or availability.</string>
+    <string name="menu_load_failed">Could not show the menu.</string>
+    <string name="menu_vat_short">VAT %1$s%%</string>
+    <string name="stripe_tax_food">Food for immediate consumption</string>
+    <string name="stripe_tax_soft_drinks">Soft drinks</string>
+    <string name="stripe_tax_ice_cream">Ice cream</string>
+    <string name="stripe_tax_water">Bottled water</string>
+    <string name="stripe_tax_spirits">Spirits</string>
+    <string name="stripe_tax_wine">Wine</string>
+    <string name="stripe_tax_beer">Beer</string>
+    <string name="stripe_tax_alcohol_free">Non-alcoholic beer / wine</string>
+    <string name="stripe_tax_coffee">Coffee, tea, milk drinks</string>
+    <string name="stripe_tax_juice_sparkling">Juice, carbonated</string>
+    <string name="stripe_tax_juice_still">Juice, still</string>
+    <string name="stripe_tax_snacks">Snacks</string>
+    <string name="table_details_missing">Could not load the table. Please try again.</string>
+    <string name="table_fill_in">Please type the table number and the number of seats.</string>
+    <string name="table_whole_numbers">Table number and seats must be whole numbers.</string>
+    <string name="table_exists">Table %1$d already exists.</string>
+    <string name="table_check_failed">Could not check the tables: %1$s</string>
+    <string name="table_updated">Table saved.</string>
+    <string name="table_added">Table added.</string>
+    <string name="table_save_failed">Table not saved: %1$s</string>
+    <string name="table_delete_title">Delete this table?</string>
+    <string name="table_delete_message">This cannot be undone.</string>
+    <string name="table_has_order">This table still has an open order. Pay or move it first.</string>
+    <string name="table_deleted">Table deleted.</string>
+    <string name="table_delete_failed">Table not deleted: %1$s</string>
+    <string name="table_number_hint">Table number (e.g. 1, 12)</string>
+    <string name="table_seats_hint">Number of seats</string>
+    <string name="table_where">Where is the table?</string>
+    <string name="table_status">Status</string>
+    <string name="table_delete_button">Delete this table</string>
+    <string name="archive_title">Served orders</string>
+    <string name="archive_clear">Clear the list</string>
+    <string name="archive_clear_title">Clear the served orders?</string>
+    <string name="archive_clear_message">Do this only after closing for the day: it cannot be undone.</string>
+    <string name="archive_none">There are no served orders to clear.</string>
+    <string name="archive_cleared">The list was cleared.</string>
+    <string name="archive_clear_failed">Could not clear the list.</string>
+    <string name="archive_load_failed">Could not load the orders.</string>
+    <string name="update_title">Update available</string>
+    <string name="update_message">A new version of Ordrino is ready. Tap \"Update\", then \"Install\" when Android asks.</string>
+    <string name="update_button">Update</string>
+    <string name="update_download_title">Ordrino update</string>
+    <string name="update_downloading">Downloading the update…</string>
+    <string name="reader_preparing">Getting the card reader ready…</string>
+    <string name="reader_start_failed">The card reader could not start: %1$s</string>
+    <string name="reader_location_needed">Card payments need the location permission.</string>
+    <string name="reader_none_found">No card reader found. Please try again.</string>
+    <string name="reader_not_ready">Card payments are not ready: %1$s</string>
+    <string name="reader_search_failed">Could not find the card reader.</string>
+    <string name="reader_stop_failed">Could not stop the search for the card reader.</string>
+    <string name="reader_disconnect_failed">Could not disconnect the card reader.</string>
+    <string name="ticket_ordered_at">Ordered at %1$s</string>
+    <string name="ticket_new">NEW</string>
+    <string name="ticket_preparing">BEING PREPARED</string>
+    <string name="ticket_ready">READY TO SERVE</string>
+    <string name="ticket_served">SERVED</string>
+    <string name="ticket_start">Start preparing</string>
+    <string name="ticket_mark_ready">It is ready</string>
+    <string name="ticket_mark_served">It has been served</string>
+    <string name="ticket_already_served">This order was already served.</string>
+    <string name="ticket_update_failed">Could not update the order: %1$s</string>
+    <string name="queue_empty">Nothing to prepare right now.\n\nNew orders appear here by themselves.</string>
+    <string name="bill_line_quantity">On the bill: %1$d</string>
+    <string name="bill_line_note">Note: %1$s</string>
+    <string name="bill_line_paying">%1$d of %2$d</string>
+    <string name="bill_one_less">One less on the bill</string>
+    <string name="bill_one_more">One more on the bill</string>
+    <string name="bill_remove">Remove from the bill</string>
+    <string name="bill_pay_one_less">Pay one less</string>
+    <string name="bill_pay_one_more">Pay one more</string>
+    <string name="tip_hint">Tip (optional, e.g. 2,00)</string>
+    <string name="order_send_first">Tap \"Send order\" first, then the items are on the bill.</string>
+    <string name="order_bill_empty">Nothing on the bill yet.</string>
+    <string name="order_leave_title">Send the new items?</string>
+    <string name="order_leave_message">%1$d item(s) have not been sent to the kitchen yet.</string>
+    <string name="order_leave_send">Send now</string>
+    <string name="order_leave_discard">Throw away</string>
+    <string name="order_leave_stay">Stay here</string>
+    <string name="order_nothing_to_send">There is nothing to send.</string>
+    <string name="order_refused">The order was refused: %1$s</string>
+    <string name="menu_one_less">One less</string>
+    <string name="menu_one_more">One more</string>
+    <string name="staff_email_invalid">Please type a valid email</string>
+    <string name="staff_password_short">At least 8 characters</string>
 </resources>

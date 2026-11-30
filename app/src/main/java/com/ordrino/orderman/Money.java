@@ -19,6 +19,11 @@ public final class Money {
         return round(euros) <= 0.0;
     }
 
+    // "€9.50" in English, "€9,50" in German and Italian (the app's language)
+    public static String format(double euros) {
+        return String.format(java.util.Locale.getDefault(), "€%.2f", round(euros));
+    }
+
     // Accepts "2,50" as well as "2.50" (Italian keyboards). Throws NumberFormatException.
     public static double parse(String text) {
         return Double.parseDouble(text.trim().replace(',', '.'));

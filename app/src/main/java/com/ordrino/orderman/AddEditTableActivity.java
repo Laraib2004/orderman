@@ -51,13 +51,13 @@ public class AddEditTableActivity extends BaseActivity {
 
         // Setup spinner for table status
         ArrayAdapter<CharSequence> adapterStatus = ArrayAdapter.createFromResource(this,
-                R.array.table_statuses, android.R.layout.simple_spinner_item);
+                R.array.table_statuses_labels, android.R.layout.simple_spinner_item);
         adapterStatus.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerStatus.setAdapter(adapterStatus);
 
         // Setup spinner for table status
         ArrayAdapter<CharSequence> adapterSection = ArrayAdapter.createFromResource(this,
-                R.array.table_section, android.R.layout.simple_spinner_item);
+                R.array.table_section_labels, android.R.layout.simple_spinner_item);
         adapterSection.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerSection.setAdapter(adapterSection);
 
@@ -67,7 +67,7 @@ public class AddEditTableActivity extends BaseActivity {
             tablesRef = db.collection("restaurants").document(restaurantId).collection("tables");
             Log.d(TAG, "Tables collection ref: " + tablesRef.getPath());
         } else {
-            Toast.makeText(this, "Error: Restaurant ID not found.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_SHORT).show();
             Log.e(TAG, "Restaurant ID missing from Intent.");
             finish();
             return;
@@ -84,15 +84,13 @@ public class AddEditTableActivity extends BaseActivity {
                 editTextNumber.setText(String.valueOf(currentTable.getNumber()));
                 editTextCapacity.setText(String.valueOf(currentTable.getCapacity()));
                 String section = currentTable.getSection();
-                int spinnerPositionSection = adapterSection.getPosition(section);
-                spinnerSection.setSelection(spinnerPositionSection);
+                spinnerSection.setSelection(Math.max(0, keys(R.array.table_section).indexOf(section)));
                 String status = currentTable.getStatus();
-                int spinnerPositionStatus = adapterStatus.getPosition(status);
-                spinnerStatus.setSelection(spinnerPositionStatus);
+                spinnerStatus.setSelection(Math.max(0, keys(R.array.table_statuses).indexOf(status)));
                 Log.d(TAG, "Populated fields for table: " + currentTable.getNumber());
             } else {
                 Log.w(TAG, "Table object was null despite receiving tableId. Fields not populated.");
-                Toast.makeText(this, "Error loading table details. Please try again.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.table_details_missing, Toast.LENGTH_LONG).show();
             }
         } else {
             setTitle(R.string.title_add_table);
@@ -107,14 +105,19 @@ public class AddEditTableActivity extends BaseActivity {
         }
     }
 
+    private java.util.List<String> keys(int arrayRes) {
+        return java.util.Arrays.asList(getResources().getStringArray(arrayRes));
+    }
+
     private void saveTable() {
         String numberStr = editTextNumber.getText().toString().trim();
         String capacityStr = editTextCapacity.getText().toString().trim();
-        String section = spinnerSection.getSelectedItem().toString();
-        String status = spinnerStatus.getSelectedItem().toString();
+        // Stored in English, whatever language the spinner shows
+        String section = keys(R.array.table_section).get(spinnerSection.getSelectedItemPosition());
+        String status = keys(R.array.table_statuses).get(spinnerStatus.getSelectedItemPosition());
 
         if (numberStr.isEmpty() || capacityStr.isEmpty() || section.isEmpty()) {
-            Toast.makeText(this, "Please enter table number, capacity, and section", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.table_fill_in, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -124,7 +127,7 @@ public class AddEditTableActivity extends BaseActivity {
             number = Integer.parseInt(numberStr);
             capacity = Integer.parseInt(capacityStr);
         } catch (NumberFormatException e) {
-            Toast.makeText(this, "Table number and capacity must be whole numbers", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.table_whole_numbers, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -135,14 +138,14 @@ public class AddEditTableActivity extends BaseActivity {
                 .addOnSuccessListener(existing -> {
                     for (DocumentSnapshot doc : existing.getDocuments()) {
                         if (!doc.getId().equals(tableId)) {
-                            Toast.makeText(this, "Table " + tableNumber + " already exists", Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, getString(R.string.table_exists, tableNumber), Toast.LENGTH_LONG).show();
                             return;
                         }
                     }
                     writeTable(tableNumber, seats, section, status);
                 })
                 .addOnFailureListener(e ->
-                        Toast.makeText(this, "Error checking tables: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                        Toast.makeText(this, getString(R.string.table_check_failed, e.getMessage()), Toast.LENGTH_SHORT).show());
     }
 
     private void writeTable(int number, int capacity, String section, String status) {
@@ -168,12 +171,12 @@ public class AddEditTableActivity extends BaseActivity {
             tablesRef.document(tableId)
                     .update(tableData)
                     .addOnSuccessListener(aVoid -> {
-                        Toast.makeText(AddEditTableActivity.this, "Table updated", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(AddEditTableActivity.this, R.string.table_updated, Toast.LENGTH_SHORT).show();
                         Log.d(TAG, "Table " + tableId + " updated successfully.");
                         finish();
                     })
                     .addOnFailureListener(e -> {
-                        Toast.makeText(AddEditTableActivity.this, "Error updating table: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(AddEditTableActivity.this, getString(R.string.table_save_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
                         Log.e(TAG, "Error updating table " + tableId + ": " + e.getMessage(), e);
                     });
         } else {
@@ -183,12 +186,12 @@ public class AddEditTableActivity extends BaseActivity {
             tableData.put("totalPrice", 0.0); // Transfers and payments read this field
             tablesRef.add(tableData)
                     .addOnSuccessListener(documentReference -> {
-                        Toast.makeText(AddEditTableActivity.this, "Table added", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(AddEditTableActivity.this, R.string.table_added, Toast.LENGTH_SHORT).show();
                         Log.d(TAG, "New table added with ID: " + documentReference.getId());
                         finish();
                     })
                     .addOnFailureListener(e -> {
-                        Toast.makeText(AddEditTableActivity.this, "Error adding table: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(AddEditTableActivity.this, getString(R.string.table_save_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
                         Log.e(TAG, "Error adding new table: " + e.getMessage(), e);
                     });
         }
@@ -196,10 +199,10 @@ public class AddEditTableActivity extends BaseActivity {
 
     private void confirmDeleteTable() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Delete Table")
-                .setMessage("Delete this table? This cannot be undone.")
-                .setPositiveButton("Delete", (dialog, which) -> deleteTable())
-                .setNegativeButton("Cancel", null)
+                .setTitle(R.string.table_delete_title)
+                .setMessage(R.string.table_delete_message)
+                .setPositiveButton(R.string.delete, (dialog, which) -> deleteTable())
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
@@ -209,18 +212,18 @@ public class AddEditTableActivity extends BaseActivity {
         tableRef.collection("currentOrder").limit(1).get()
                 .addOnSuccessListener(openItems -> {
                     if (!openItems.isEmpty()) {
-                        Toast.makeText(this, "This table still has an open order. Pay or move it first.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, R.string.table_has_order, Toast.LENGTH_LONG).show();
                         return;
                     }
                     tableRef.delete()
                             .addOnSuccessListener(aVoid -> {
-                                Toast.makeText(this, "Table deleted", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, R.string.table_deleted, Toast.LENGTH_SHORT).show();
                                 finish();
                             })
                             .addOnFailureListener(e ->
-                                    Toast.makeText(this, "Error deleting table: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                                    Toast.makeText(this, getString(R.string.table_delete_failed, e.getMessage()), Toast.LENGTH_SHORT).show());
                 })
                 .addOnFailureListener(e ->
-                        Toast.makeText(this, "Error deleting table: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                        Toast.makeText(this, getString(R.string.table_delete_failed, e.getMessage()), Toast.LENGTH_SHORT).show());
     }
 }

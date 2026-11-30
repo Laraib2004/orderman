@@ -53,6 +53,7 @@ public class HomeActivity extends AppCompatActivity {
                 .setPositiveButton(R.string.sign_out, (d, w) -> signOut())
                 .setNegativeButton(R.string.cancel, null)
                 .show());
+        findViewById(R.id.button_language).setOnClickListener(v -> Lang.choose(this));
     }
 
     private void addTiles() {
@@ -129,6 +130,8 @@ public class HomeActivity extends AppCompatActivity {
             });
         }
         db.collection("restaurants").document(restaurantId).get().addOnSuccessListener(doc -> {
+            // The free server sleeps when idle: wake it now, before someone needs to pay
+            new CustomConnectionTokenProvider(restaurantId, doc.getString("api_domain")).wakeUp();
             String restaurantName = doc.getString("name");
             if (restaurantName != null && !restaurantName.trim().isEmpty()) {
                 ((TextView) findViewById(R.id.text_restaurant_and_role)).setText(restaurantName.trim() + " · " + roleLabel());
@@ -141,7 +144,7 @@ public class HomeActivity extends AppCompatActivity {
         Intent intent = new Intent(this, LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
-        if (restaurantId == null) Toast.makeText(this, "Please sign in again.", Toast.LENGTH_LONG).show();
+        if (restaurantId == null) Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_LONG).show();
         finish();
     }
 }

@@ -95,5 +95,16 @@
             android:gravity="center"
             android:text="@string/login_help"
             android:textAppearance="@style/Ordrino.Text.Hint" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_language"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="56dp"
+            android:text="@string/language_button"
+            android:textSize="18sp"
+            app:icon="@drawable/ic_language" />
     </LinearLayout>
 </ScrollView>

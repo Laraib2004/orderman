@@ -14,6 +14,7 @@ public class MyApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate(); // Always call super.onCreate() first
+        Lang.init(this);
 
         // Skip initialization if running in the TTPA process.
         if (TapToPay.isInTapToPayProcess()) return;

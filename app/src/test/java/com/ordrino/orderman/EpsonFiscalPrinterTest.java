@@ -59,7 +59,7 @@ public class EpsonFiscalPrinterTest {
         assertTrue(EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"2\"></response>").success);
         EpsonFiscalPrinter.Result paper = EpsonFiscalPrinter.parse("<response success=\"false\" code=\"EPTR_REC_EMPTY\" status=\"2\" />");
         assertFalse(paper.success);
-        assertEquals("The printer is out of paper.", paper.message);
+        assertEquals(R.string.epson_out_of_paper, paper.messageRes);
         assertFalse(EpsonFiscalPrinter.parse("<html>404</html>").success);
     }
 

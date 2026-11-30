@@ -35,6 +35,9 @@ import java.util.Map;
 public class InvoiceQRCodeActivity extends BaseActivity {
 
     private static final String TAG = "InvoiceQRCodeActivity";
+    // How the bill was paid: "stripe", "card" (own terminal) or "cash"; decides the storno warning
+    public static final String EXTRA_PAID_WITH = "EXTRA_PAID_WITH";
+    private String paidWith;
 
     private String invoiceUrl;
     private String receiptUuid;
@@ -69,6 +72,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
         if (url != null && !url.isEmpty() && getIntent().hasExtra(EXTRA_RESTAURANT_ID)) {
             invoiceUrl = getIntent().getStringExtra(EXTRA_INVOICE_PDF_URL);
             restaurantId = getIntent().getStringExtra(EXTRA_RESTAURANT_ID);
+            paidWith = getIntent().getStringExtra(EXTRA_PAID_WITH);
 
             // We need tableID to find the document in historyReceiptToday
             if (getIntent().hasExtra(EXTRA_TABLE_ID)) {
@@ -85,7 +89,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
                 Log.d(TAG, "Extracted UUID: " + receiptUuid);
             } catch (Exception e) {
                 Log.e(TAG, "Failed to parse UUID", e);
-                Toast.makeText(this, "Error: Invalid Receipt URL", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.receipt_missing, Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -99,7 +103,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
             }
 
         } else {
-            Toast.makeText(this, "Error: Missing invoice info.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.receipt_missing, Toast.LENGTH_SHORT).show();
             finish();
         }
     }
@@ -132,6 +136,8 @@ public class InvoiceQRCodeActivity extends BaseActivity {
                     if (!queryDocumentSnapshots.isEmpty()) {
                         DocumentSnapshot doc = queryDocumentSnapshots.getDocuments().get(0);
                         currentReceiptDocRef = doc.getReference();
+                        // Opened from the receipt history: the record knows how it was paid
+                        if (paidWith == null) paidWith = doc.getString("paid_with");
 
                         Boolean isVoided = doc.getBoolean("voided");
 
@@ -162,11 +168,11 @@ public class InvoiceQRCodeActivity extends BaseActivity {
 
     private void updateStornoButtonState(boolean isVoided) {
         if (isVoided) {
-            buttonStorno.setText("This receipt was cancelled");
+            buttonStorno.setText(R.string.storno_done);
             buttonStorno.setBackgroundColor(getResources().getColor(android.R.color.darker_gray));
             buttonStorno.setEnabled(false);
         } else {
-            buttonStorno.setText("Cancel this receipt (storno)");
+            buttonStorno.setText(R.string.storno_button);
             buttonStorno.setEnabled(true); // Now safe to enable
         }
     }
@@ -183,28 +189,35 @@ public class InvoiceQRCodeActivity extends BaseActivity {
 
     private void showStornoConfirmationDialog() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Cancel this receipt?")
-                .setMessage("The cancellation is sent to the Agenzia delle Entrate.\n\n"
-                        + "This does NOT give money back to a card. Refund card payments separately in Stripe.")
+                .setTitle(R.string.storno_title)
+                .setMessage(stornoWarning())
                 .setIcon(android.R.drawable.ic_dialog_alert)
-                .setPositiveButton("Yes, cancel it", (dialog, whichButton) -> performStorno())
-                .setNegativeButton("No, keep it", null)
+                .setPositiveButton(R.string.storno_yes, (dialog, whichButton) -> performStorno())
+                .setNegativeButton(R.string.storno_no, null)
                 .show();
+    }
+
+    // Where the guest's money comes back from depends on how they paid
+    private int stornoWarning() {
+        if ("stripe".equals(paidWith)) return R.string.storno_message_stripe;
+        if ("card".equals(paidWith)) return R.string.storno_message_own_terminal;
+        if ("cash".equals(paidWith)) return R.string.storno_message_cash;
+        return R.string.storno_message_unknown; // receipts saved before this was recorded
     }
 
     private void performStorno() {
         if (tokenProvider == null) {
-            Toast.makeText(this, "Backend not configured yet", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.server_not_ready, Toast.LENGTH_SHORT).show();
             return;
         }
 
         buttonStorno.setEnabled(false);
-        buttonStorno.setText("Cancelling...");
+        buttonStorno.setText(R.string.storno_cancelling);
 
         tokenProvider.voidReceipt(receiptUuid, restaurantId, new CustomConnectionTokenProvider.VoidReceiptCallback() {
             @Override
             public void onSuccess(String voidUuid, String status) {
-                Toast.makeText(InvoiceQRCodeActivity.this, "Receipt cancelled.", Toast.LENGTH_LONG).show();
+                Toast.makeText(InvoiceQRCodeActivity.this, R.string.storno_success, Toast.LENGTH_LONG).show();
 
                 // 🔹 NEW: Update Firestore with BOTH status and the new UUID
                 if (currentReceiptDocRef != null) {
@@ -225,7 +238,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
                                 .addOnSuccessListener(aVoid -> Log.d(TAG, "Firestore updated with void info"))
                                 .addOnFailureListener(e -> {
                                     Log.e(TAG, "Failed to update local DB status", e);
-                                    Toast.makeText(InvoiceQRCodeActivity.this, "Warning: Local DB not updated", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(InvoiceQRCodeActivity.this, R.string.storno_saved_failed, Toast.LENGTH_SHORT).show();
                                 });
 
                         Log.d(TAG, "Generating QR for Void Receipt: " + newVoidUrl);
@@ -238,7 +251,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
 
             @Override
             public void onFailure(Exception e) {
-                Toast.makeText(InvoiceQRCodeActivity.this, "Failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(InvoiceQRCodeActivity.this, getString(R.string.storno_failed, e.getMessage()), Toast.LENGTH_LONG).show();
                 // Re-enable button on failure
                 updateStornoButtonState(false);
             }

@@ -73,10 +73,10 @@ public class AppUpdater {
 
         try {
             new MaterialAlertDialogBuilder(activity)
-                    .setTitle("Update available")
-                    .setMessage("A new version of Ordrino is ready. Tap \"Update\", then \"Install\" when Android asks.")
+                    .setTitle(R.string.update_title)
+                    .setMessage(R.string.update_message)
                     .setCancelable(false)
-                    .setPositiveButton("Update",
+                    .setPositiveButton(R.string.update_button,
                             (dialog, which) -> downloadApk(url))
                     .show();
 
@@ -93,8 +93,8 @@ public class AppUpdater {
             DownloadManager.Request request =
                     new DownloadManager.Request(Uri.parse(url));
 
-            request.setTitle("Ordrino Update");
-            request.setDescription("Downloading update...");
+            request.setTitle(activity.getString(R.string.update_download_title));
+            request.setDescription(activity.getString(R.string.update_downloading));
             request.setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
 

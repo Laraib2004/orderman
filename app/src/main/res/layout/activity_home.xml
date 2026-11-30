@@ -75,6 +75,17 @@
             android:layout_weight="1" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_language"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="20dp"
+            android:minHeight="56dp"
+            android:text="@string/language_button"
+            android:textSize="18sp"
+            app:icon="@drawable/ic_language" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/button_sign_out"
             style="@style/Ordrino.Button.Danger"
             android:layout_width="match_parent"

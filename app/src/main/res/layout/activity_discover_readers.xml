@@ -23,7 +23,7 @@
         android:id="@+id/discoveryText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Getting the card reader ready..."
+        android:text="@string/reader_preparing"
         android:textSize="22sp"
         android:gravity="center"
         android:padding="24dp"

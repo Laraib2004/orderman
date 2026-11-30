@@ -70,7 +70,8 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     // Render's free tier needs a while to wake up, and fiscalization polls A-Cube for up to ~15s.
     private static final int CONNECT_TIMEOUT_MS = 30_000;
     private static final int READ_TIMEOUT_MS = 90_000;
-    private static final int STATUS_TIMEOUT_MS = 20_000;
+    // Long enough for the server to wake up (the home screen already starts waking it)
+    private static final int STATUS_TIMEOUT_MS = 60_000;
 
     // Must run on a background thread: waits for Firebase to hand out the login token.
     private HttpURLConnection openPost(String path) throws Exception {
@@ -82,13 +83,15 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
 
     private HttpURLConnection open(String path, String method) throws Exception {
         FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
-        if (user == null) throw new Exception("You are signed out. Please sign in again.");
+        if (user == null) throw new Exception(Lang.text(R.string.signed_out));
         // The backend checks this token and only acts for the user's own restaurant
         String idToken = Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).getToken();
 
         HttpURLConnection conn = (HttpURLConnection) new URL(backendUrl + path).openConnection();
         conn.setRequestMethod(method);
         conn.setRequestProperty("Authorization", "Bearer " + idToken);
+        // The backend answers in the app's language
+        conn.setRequestProperty("Accept-Language", Lang.tag());
         conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
         conn.setReadTimeout(READ_TIMEOUT_MS);
         return conn;
@@ -114,7 +117,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
             }
         }
         if (failed) {
-            String message = "Backend error " + responseCode;
+            String message = Lang.text(R.string.server_error_code, responseCode);
             try {
                 JSONObject err = new JSONObject(response.toString());
                 String detail = optText(err, "details");
@@ -146,7 +149,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
         String error = optText(response, "fiscal_error");
         JSONObject fiscal = response.optJSONObject("fiscal_receipt");
         if (error.isEmpty() && fiscal != null) error = optText(fiscal, "error");
-        return error.isEmpty() ? "unknown error" : error;
+        return error.isEmpty() ? Lang.text(R.string.unknown_error) : error;
     }
 
     @Override
@@ -164,7 +167,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
 
                 // Safety check
                 if (!jsonResponse.has("secret")) {
-                    throw new Exception("Invalid response: " + jsonResponse);
+                    throw new Exception(Lang.text(R.string.server_bad_answer));
                 }
 
                 String secret = jsonResponse.getString("secret");
@@ -225,7 +228,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
             // The card is already authorised here, so never leave the caller waiting silently.
             if (!task.isSuccessful() || !task.getResult().exists()) {
                 callback.onFailure(task.getException() != null ? task.getException()
-                        : new Exception("Restaurant settings not found"));
+                        : new Exception(Lang.text(R.string.restaurant_not_found)));
                 return;
             }
             DocumentSnapshot document = task.getResult();
@@ -425,6 +428,21 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
     }
 
     /** Whether card payments are ready: "ready", "unfinished" or "not_set_up". */
+    /** Wakes the server if it sleeps, so the first payment of the day does not wait. */
+    public void wakeUp() {
+        executor.execute(() -> {
+            try {
+                HttpURLConnection conn = (HttpURLConnection) new URL(backendUrl + "/health").openConnection();
+                conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                conn.setReadTimeout(READ_TIMEOUT_MS);
+                conn.getResponseCode();
+                conn.disconnect();
+            } catch (Exception e) {
+                Log.d("CustomConnection", "Wake-up ping failed: " + e.getMessage());
+            }
+        });
+    }
+
     public void fetchCardPaymentStatus(TextCallback callback) {
         executor.execute(() -> {
             try {

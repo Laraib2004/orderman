@@ -48,7 +48,7 @@ public class TableAdapter extends FirestoreRecyclerAdapter<Table, TableAdapter.T
         if (model.getCapacity() > 0) details.append(context.getString(R.string.table_seats, model.getCapacity()));
         if (model.getSection() != null && !model.getSection().isEmpty()) {
             if (details.length() > 0) details.append(" · ");
-            details.append(model.getSection());
+            details.append(Lang.label(context, R.array.table_section, R.array.table_section_labels, model.getSection()));
         }
         holder.textViewDetails.setText(details);
         holder.textViewDetails.setVisibility(details.length() > 0 ? View.VISIBLE : View.GONE);

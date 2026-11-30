@@ -76,7 +76,7 @@ public class OrderAdapter extends RecyclerView.Adapter<OrderAdapter.OrderViewHol
 
         if (model.getTimestamp() != null) {
             String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(model.getTimestamp());
-            holder.tvOrderTimestamp.setText("Ordered at " + time);
+            holder.tvOrderTimestamp.setText(context.getString(R.string.ticket_ordered_at, time));
         } else {
             holder.tvOrderTimestamp.setText("");
         }
@@ -84,28 +84,28 @@ public class OrderAdapter extends RecyclerView.Adapter<OrderAdapter.OrderViewHol
         // Each step has its own colour AND its own word
         String status = model.getStatus() != null ? model.getStatus() : "New";
         int color;
-        String label;
-        String nextAction;
+        int label;
+        Integer nextAction;
         switch (status) {
             case "Preparing":
                 color = R.color.warning;
-                label = "BEING PREPARED";
-                nextAction = "It is ready";
+                label = R.string.ticket_preparing;
+                nextAction = R.string.ticket_mark_ready;
                 break;
             case "Ready":
                 color = R.color.free;
-                label = "READY TO SERVE";
-                nextAction = "It has been served";
+                label = R.string.ticket_ready;
+                nextAction = R.string.ticket_mark_served;
                 break;
             case "Served":
                 color = R.color.outline;
-                label = "SERVED";
+                label = R.string.ticket_served;
                 nextAction = null;
                 break;
             default:
                 color = R.color.busy;
-                label = "NEW";
-                nextAction = "Start preparing";
+                label = R.string.ticket_new;
+                nextAction = R.string.ticket_start;
                 break;
         }
         int stateColor = ContextCompat.getColor(context, color);

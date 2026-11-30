@@ -110,12 +110,12 @@ public class OrderSummaryActivity extends BaseActivity {
                             finalizeSelectedItemsPayment(itemsToFinalizeQuantities);
 
                         } else {
-                            Toast.makeText(this, "Error: No items were returned after payment.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, getString(R.string.bill_no_items_returned), Toast.LENGTH_LONG).show();
                         }
                     }
                 } else {
                     // Payment was cancelled or failed.
-                    Toast.makeText(this, "Card payment was cancelled or failed.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, getString(R.string.card_payment_cancelled), Toast.LENGTH_SHORT).show();
                 }
             });
 
@@ -151,7 +151,7 @@ public class OrderSummaryActivity extends BaseActivity {
             updateSummaryTableInfoDisplay();
 
         } else {
-            Toast.makeText(this, "Please open the table again.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.open_table_again, Toast.LENGTH_LONG).show();
             Log.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
             finish();
             return;
@@ -180,7 +180,7 @@ public class OrderSummaryActivity extends BaseActivity {
             Map<String, Integer> itemsToPayQuantities = orderSummaryAdapter.getItemsToPay();
 
             if (itemsToPayQuantities.isEmpty()) {
-                Toast.makeText(this, "First choose what is paid: tap \"Select everything\" or the green +.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.bill_choose_first), Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -231,7 +231,7 @@ public class OrderSummaryActivity extends BaseActivity {
             }
             if (paymentSettings.usesOwnCardTerminal()) {
                 if (orderSummaryAdapter.getItemsToPay().isEmpty()) {
-                    Toast.makeText(this, "First choose what is paid: tap \"Select everything\" or the green +.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.bill_choose_first), Toast.LENGTH_LONG).show();
                     return;
                 }
                 ArrayList<OrderItem> selected = new ArrayList<>(createOrderItemListFromSelection(orderSummaryAdapter.getItemsToPay()));
@@ -245,8 +245,8 @@ public class OrderSummaryActivity extends BaseActivity {
             if (nfcAdapter == null) {
                 // Device does not support NFC
                 showAlertDialog(
-                        "Card payments not available",
-                        "This phone has no NFC, so it can't take contactless cards. Use Cash, or take the card payment on an NFC phone.",
+                        getString(R.string.no_nfc_title),
+                        getString(R.string.no_nfc_message),
                         false
                 );
                 hideProgressBar();
@@ -255,15 +255,15 @@ public class OrderSummaryActivity extends BaseActivity {
                 if (!nfcAdapter.isEnabled()) {
                     // NFC supported but disabled
                     new MaterialAlertDialogBuilder(this)
-                            .setTitle("Enable NFC")
-                            .setMessage("This app requires NFC to work. Do you want to enable it now?")
+                            .setTitle(R.string.nfc_off_title)
+                            .setMessage(R.string.nfc_off_message)
                             .setCancelable(false)
-                            .setPositiveButton("Yes", (dialog, which) -> {
+                            .setPositiveButton(R.string.yes, (dialog, which) -> {
                                 // Open NFC settings
                                 Intent intent = new Intent(android.provider.Settings.ACTION_NFC_SETTINGS);
                                 startActivity(intent);
                             })
-                            .setNegativeButton("No", (dialog, which) -> {
+                            .setNegativeButton(R.string.no, (dialog, which) -> {
                                 dialog.dismiss();
                             })
                             .show();
@@ -275,7 +275,7 @@ public class OrderSummaryActivity extends BaseActivity {
                     // You'll want to pass the total price of all selected items, not the whole table
                     Map<String, Integer> itemsToPayQuantities = orderSummaryAdapter.getItemsToPay();
                     if (itemsToPayQuantities.isEmpty()) {
-                        Toast.makeText(this, "First choose what is paid: tap \"Select everything\" or the green +.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, getString(R.string.bill_choose_first), Toast.LENGTH_LONG).show();
                         hideProgressBar();
                         return;
                     }
@@ -312,7 +312,7 @@ public class OrderSummaryActivity extends BaseActivity {
             Map<String, Integer> itemsToTransferQuantities = orderSummaryAdapter.getItemsToPay();
 
             if (itemsToTransferQuantities.isEmpty()) {
-                Toast.makeText(this, "First choose what to move with the green +, then tap \"Move to table\".", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.move_choose_first), Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -380,32 +380,32 @@ public class OrderSummaryActivity extends BaseActivity {
             }
 
             if (destinationTables.isEmpty()) {
-                Toast.makeText(this, "No other tables available for transfer.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.move_no_tables, Toast.LENGTH_SHORT).show();
                 return;
             }
 
             String[] tableNumbers = new String[destinationTables.size()];
             for (int i = 0; i < destinationTables.size(); i++) {
-                tableNumbers[i] = "Table " + destinationTables.get(i).getNumber();
+                tableNumbers[i] = getString(R.string.table_number, destinationTables.get(i).getNumber());
             }
 
             new MaterialAlertDialogBuilder(this)
-                    .setTitle("Move to which table?")
+                    .setTitle(R.string.move_title)
                     .setSingleChoiceItems(tableNumbers, -1, (dialog, which) -> {
                         Table selectedTable = destinationTables.get(which);
                         dialog.dismiss();
                         transferSelectedItems(itemsToTransfer, selectedTable);
                     })
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton(R.string.cancel, null)
                     .show();
 
         }).addOnFailureListener(e -> {
             Log.e(TAG, "Failed to fetch tables for selection: " + e.getMessage(), e);
-            Toast.makeText(this, "Error fetching table list.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.tables_load_failed, Toast.LENGTH_SHORT).show();
         });
     }
 
-    private void addReceiptToHistory(String url, String tableId, String restaurantId) {
+    private void addReceiptToHistory(String url, String tableId, String restaurantId, String paidWith) {
         if (tableId == null || tableId.isEmpty()) {
             Log.e(TAG, "Table ID is missing, cannot add receipt to history.");
             return;
@@ -421,6 +421,7 @@ public class OrderSummaryActivity extends BaseActivity {
         receiptData.put("url", url);
         receiptData.put("timestamp", new Date());
         receiptData.put("voided", false);
+        receiptData.put("paid_with", paidWith);
 
         historyRef.add(receiptData)
                 .addOnSuccessListener(documentReference -> {
@@ -536,7 +537,7 @@ public class OrderSummaryActivity extends BaseActivity {
             return sourceTotal;
         }).addOnSuccessListener(newSourceTotal -> {
             hideProgressBar();
-            Toast.makeText(this, "Moved to Table " + destinationTable.getNumber() + ".", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.moved_to_table, destinationTable.getNumber()), Toast.LENGTH_LONG).show();
             currentTableTotalPrice = newSourceTotal;
             updateSummaryTableInfoDisplay();
             orderSummaryAdapter.getItemsToPay().clear();
@@ -547,7 +548,7 @@ public class OrderSummaryActivity extends BaseActivity {
             }
         }).addOnFailureListener(e -> {
             hideProgressBar();
-            Toast.makeText(this, "Could not move the items: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.move_failed, e.getMessage()), Toast.LENGTH_LONG).show();
             Log.e(TAG, "Transfer transaction failed: ", e);
         });
     }
@@ -561,13 +562,13 @@ public class OrderSummaryActivity extends BaseActivity {
         TextView tvSubTotal = dialogView.findViewById(R.id.tv_sub_total); // You need this ID in dialog_tipping.xml
         EditText etTipAmount = dialogView.findViewById(R.id.et_tip_amount); // You need this ID
 
-        tvSubTotal.setText(String.format("To pay: €%.2f", subTotal));
+        tvSubTotal.setText(getString(R.string.to_pay, subTotal));
 
         // 2. Build the AlertDialog
         new MaterialAlertDialogBuilder(this)
-                .setTitle(isCard ? "Card payment" : "Cash payment")
+                .setTitle(isCard ? R.string.title_payment : R.string.pay_cash_title)
                 .setView(dialogView)
-                .setPositiveButton(isCard ? "Continue to card" : "Cash received", (dialog, which) -> {
+                .setPositiveButton(isCard ? R.string.pay_continue_to_card : R.string.pay_cash_received, (dialog, which) -> {
                     String tipText = etTipAmount.getText().toString().trim();
                     double tipAmount = 0.0;
                     if (!tipText.isEmpty()) {
@@ -577,7 +578,7 @@ public class OrderSummaryActivity extends BaseActivity {
                             tipAmount = -1;
                         }
                         if (tipAmount < 0) {
-                            Toast.makeText(this, "The tip \"" + tipText + "\" is not a valid amount.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, getString(R.string.tip_invalid, tipText), Toast.LENGTH_LONG).show();
                             hideProgressBar();
                             return;
                         }
@@ -594,7 +595,7 @@ public class OrderSummaryActivity extends BaseActivity {
                     else
                         proceedToCashPayment(itemsToPay, grandTotal, subTotal, tipAmount, "cash");
                 })
-                .setNegativeButton("Cancel", (dialog, which) -> {
+                .setNegativeButton(R.string.cancel, (dialog, which) -> {
                     hideProgressBar();
                     dialog.dismiss();
                 })
@@ -614,15 +615,14 @@ public class OrderSummaryActivity extends BaseActivity {
     private void confirmOwnTerminalPayment(ArrayList<OrderItem> items, double grandTotal, double subTotal, double tipAmount) {
         hideProgressBar();
         new MaterialAlertDialogBuilder(this)
-                .setTitle(String.format("Card: €%.2f", grandTotal))
-                .setMessage(String.format("1. Type €%.2f on your card terminal.%n2. Let the guest pay.%n"
-                        + "3. When the terminal says APPROVED, tap \"Card payment approved\".", grandTotal))
+                .setTitle(getString(R.string.own_terminal_title, grandTotal))
+                .setMessage(getString(R.string.own_terminal_steps, grandTotal))
                 .setCancelable(false)
-                .setPositiveButton("Card payment approved", (d, w) -> {
+                .setPositiveButton(R.string.own_terminal_approved, (d, w) -> {
                     if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true);
                     else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card");
                 })
-                .setNegativeButton("Payment failed", null)
+                .setNegativeButton(R.string.own_terminal_failed, null)
                 .show();
     }
 
@@ -648,7 +648,7 @@ public class OrderSummaryActivity extends BaseActivity {
                         paymentSettings.departments);
             } catch (Exception e) {
                 result = null;
-                final String reason = e.getMessage();
+                final String reason = EpsonFiscalPrinter.describe(this, e);
                 runOnUiThread(() -> epsonFailed(items, tipAmount, card, reason));
                 return;
             }
@@ -656,10 +656,10 @@ public class OrderSummaryActivity extends BaseActivity {
             runOnUiThread(() -> {
                 if (printed.success) {
                     hideProgressBar();
-                    Toast.makeText(this, "Paid. The receipt is printing.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, R.string.epson_paid_printing, Toast.LENGTH_LONG).show();
                     finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items));
                 } else {
-                    epsonFailed(items, tipAmount, card, printed.message);
+                    epsonFailed(items, tipAmount, card, printed.message(this));
                 }
             });
         }).start();
@@ -668,15 +668,14 @@ public class OrderSummaryActivity extends BaseActivity {
     private void epsonFailed(ArrayList<OrderItem> items, double tipAmount, boolean card, String reason) {
         hideProgressBar();
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Did a receipt come out of the printer?")
-                .setMessage(reason + "\n\nLook at the printer before printing again, so the receipt "
-                        + "is not issued twice. Check that it is on, has paper and is on the same Wi-Fi.")
+                .setTitle(R.string.epson_check_title)
+                .setMessage(getString(R.string.epson_check_message, reason))
                 .setCancelable(false)
-                .setPositiveButton("No, print again", (d, w) -> printOnEpson(items, tipAmount, card))
+                .setPositiveButton(R.string.epson_print_again, (d, w) -> printOnEpson(items, tipAmount, card))
                 // Paper came out, or the money is taken and staff print it on the till by hand
-                .setNeutralButton("Yes, it printed", (d, w) ->
+                .setNeutralButton(R.string.epson_it_printed, (d, w) ->
                         finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items)))
-                .setNegativeButton("Not paid", null)
+                .setNegativeButton(R.string.not_paid, null)
                 .show();
     }
 
@@ -726,11 +725,10 @@ public class OrderSummaryActivity extends BaseActivity {
                                     if (invoiceUrl == null || invoiceUrl.isEmpty()) {
                                         // The sale is booked, so close the items, but staff must know there's no receipt.
                                         new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
-                                                .setTitle("No fiscal receipt issued")
-                                                .setMessage("The cash payment was recorded, but the fiscal receipt failed:\n\n"
-                                                        + fiscalError + "\n\nIssue the receipt manually.")
+                                                .setTitle(R.string.no_receipt_title)
+                                                .setMessage(getString(R.string.no_receipt_message, fiscalError))
                                                 .setCancelable(false)
-                                                .setPositiveButton("OK", (d, w) ->
+                                                .setPositiveButton(R.string.ok, (d, w) ->
                                                         finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(selectedItemsList)))
                                                 .show();
                                         return;
@@ -739,7 +737,8 @@ public class OrderSummaryActivity extends BaseActivity {
                                     qr.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
                                     qr.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
                                     qr.putExtra(EXTRA_TABLE_ID, tableId);
-                                    addReceiptToHistory(invoiceUrl, tableId, restaurantId);
+                                    qr.putExtra(InvoiceQRCodeActivity.EXTRA_PAID_WITH, paymentMethod);
+                                    addReceiptToHistory(invoiceUrl, tableId, restaurantId, paymentMethod);
                                     startActivity(qr);
                                     /*if (invoicePdfUrl != null) {
                                         try {
@@ -759,7 +758,7 @@ public class OrderSummaryActivity extends BaseActivity {
                                             e.printStackTrace();
                                         }
                                     }*/
-                                    Toast.makeText(OrderSummaryActivity.this, "Cash payment recorded successfully.", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(OrderSummaryActivity.this, R.string.payment_recorded, Toast.LENGTH_SHORT).show();
 
                                     // Use the original itemsToPayQuantities map to finalize the payment
                                     // NOTE: You need to retrieve this map or ensure the selection is correct before calling this method.
@@ -773,10 +772,9 @@ public class OrderSummaryActivity extends BaseActivity {
                                     Log.e(TAG, "Payment not confirmed", e);
                                     // The answer may just have been lost: the same operation id makes a retry safe
                                     new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
-                                            .setTitle("Payment not confirmed")
-                                            .setMessage(e.getMessage() + "\n\nCheck the internet and tap \"Try again\". "
-                                                    + "No second receipt will be issued.")
-                                            .setPositiveButton("Try again", (d, w) ->
+                                            .setTitle(R.string.payment_not_confirmed)
+                                            .setMessage(getString(R.string.payment_retry_no_double_receipt, e.getMessage()))
+                                            .setPositiveButton(R.string.try_again, (d, w) ->
                                                     proceedToCashPayment(selectedItemsList, grandTotal, subTotal, tipAmount, paymentMethod))
                                             .setNegativeButton(R.string.cancel, null)
                                             .show();
@@ -822,7 +820,7 @@ public class OrderSummaryActivity extends BaseActivity {
     }
 
     private void updateSummaryTableInfoDisplay() {
-        textViewSummaryTableInfo.setText(String.format("Total on the bill: €%.2f", currentTableTotalPrice));
+        textViewSummaryTableInfo.setText(getString(R.string.bill_total, currentTableTotalPrice));
     }
 
     // In OrderSummaryActivity.java
@@ -926,7 +924,7 @@ public class OrderSummaryActivity extends BaseActivity {
         }
 
         boolean nothingSelected = totalPriceOfSelectedItems <= 0;
-        String priceText = String.format("€%.2f", totalPriceOfSelectedItems);
+        String priceText = Money.format(totalPriceOfSelectedItems);
         buttonCashPayment.setText(nothingSelected ? getString(R.string.pay_cash) : getString(R.string.pay_cash) + " " + priceText);
         buttonCardPayment.setText(nothingSelected ? getString(R.string.pay_card) : getString(R.string.pay_card) + " " + priceText);
         buttonSelectAll.setEnabled(!orderSummaryAdapter.isEverythingSelected());
@@ -954,7 +952,7 @@ public class OrderSummaryActivity extends BaseActivity {
 
                     OrderItem line = lineSnapshot.toObject(OrderItem.class);
                     if (line == null) {
-                        throw new FirebaseFirestoreException("This item is no longer on the order.",
+                        throw new FirebaseFirestoreException(getString(R.string.item_no_longer_on_order),
                                 FirebaseFirestoreException.Code.ABORTED);
                     }
                     int delta = removeAll ? -line.getQuantity() : change;
@@ -993,7 +991,7 @@ public class OrderSummaryActivity extends BaseActivity {
                 })
                 .addOnSuccessListener(newTableTotal -> {
                     if (removeAll) {
-                        Toast.makeText(this, orderItem.getName() + " removed from the order.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, getString(R.string.item_removed, orderItem.getName()), Toast.LENGTH_SHORT).show();
                         orderSummaryAdapter.getItemsToPay().remove(orderItem.getId());
                     }
                     currentTableTotalPrice = newTableTotal;
@@ -1004,7 +1002,7 @@ public class OrderSummaryActivity extends BaseActivity {
                     }
                 })
                 .addOnFailureListener(e -> {
-                    Toast.makeText(this, "Could not change the order: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.order_change_failed, e.getMessage()), Toast.LENGTH_LONG).show();
                     Log.e(TAG, "Quantity update transaction failed: ", e);
                 });
     }
@@ -1018,11 +1016,11 @@ public class OrderSummaryActivity extends BaseActivity {
 
     private void removeOrderItem(OrderItem orderItem) {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Remove Item")
-                .setMessage("Are you sure you want to remove " + orderItem.getName() + " from the order?")
-                .setPositiveButton("Yes", (dialog, which) ->
+                .setTitle(R.string.remove_item_title)
+                .setMessage(getString(R.string.remove_item_message, orderItem.getName()))
+                .setPositiveButton(R.string.yes, (dialog, which) ->
                         updateItemQuantityInOrderQueueAndTable(orderItem, 0, true))
-                .setNegativeButton("No", null)
+                .setNegativeButton(R.string.no, null)
                 .show();
     }
 
@@ -1119,7 +1117,7 @@ public class OrderSummaryActivity extends BaseActivity {
             updatePaymentButtonTotalPrice();
 
             Toast.makeText(OrderSummaryActivity.this,
-                    String.format("Payment of €%.2f finalized.", result[0]),
+                    getString(R.string.payment_finalized, result[0]),
                     Toast.LENGTH_LONG).show();
 
             updateSummaryTableInfoDisplay();
@@ -1130,7 +1128,7 @@ public class OrderSummaryActivity extends BaseActivity {
             // ... (Failure logic remains the same)
             hideProgressBar();
             Log.e(TAG, "Finalize payment transaction failed: ", e);
-            Toast.makeText(OrderSummaryActivity.this, "Payment processing failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(OrderSummaryActivity.this, getString(R.string.payment_finalize_failed, e.getMessage()), Toast.LENGTH_LONG).show();
         });
     }
 
@@ -1180,18 +1178,18 @@ public class OrderSummaryActivity extends BaseActivity {
                     Log.d(TAG, "Adding update operation for table " + tableId + ": status=Available, totalPrice=0.0");
                     batch.commit()
                             .addOnSuccessListener(aVoid -> {
-                                Toast.makeText(OrderSummaryActivity.this, "Order finalized for Table " + tableNumber + ". Table now Available.", Toast.LENGTH_LONG).show();
+                                Toast.makeText(OrderSummaryActivity.this, getString(R.string.order_finalized, tableNumber), Toast.LENGTH_LONG).show();
                                 Log.d(TAG, "Batch commit successful. Order cleared and table status updated.");
                                 finish();
                             })
                             .addOnFailureListener(e -> {
-                                Toast.makeText(OrderSummaryActivity.this, "Error finalizing order: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                Toast.makeText(OrderSummaryActivity.this, getString(R.string.order_finalize_failed, e.getMessage()), Toast.LENGTH_LONG).show();
                                 Log.e(TAG, "Failed to commit batch operations for order finalization: " + e.getMessage(), e);
                                 hideProgressBar();
                             });
                 })
                 .addOnFailureListener(e -> {
-                    Toast.makeText(OrderSummaryActivity.this, "Error fetching order items to finalize: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(OrderSummaryActivity.this, getString(R.string.order_finalize_failed, e.getMessage()), Toast.LENGTH_LONG).show();
                     Log.e(TAG, "Failed to get current order items for finalization: " + e.getMessage(), e);
                     hideProgressBar();
                 });
@@ -1219,7 +1217,7 @@ public class OrderSummaryActivity extends BaseActivity {
         builder.setTitle(title)
                 .setMessage(message)
                 .setCancelable(false)
-                .setPositiveButton("OK", (dialog, which) -> {
+                .setPositiveButton(R.string.ok, (dialog, which) -> {
                     if (openSettings) {
                         // Open NFC settings
                         Intent intent = new Intent(android.provider.Settings.ACTION_NFC_SETTINGS);
@@ -1229,7 +1227,7 @@ public class OrderSummaryActivity extends BaseActivity {
                 });
 
         if (openSettings) {
-            builder.setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss());
+            builder.setNegativeButton(R.string.cancel, (dialog, which) -> dialog.dismiss());
         }
 
         AlertDialog alert = builder.create();

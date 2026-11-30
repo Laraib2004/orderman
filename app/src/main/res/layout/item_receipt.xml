@@ -24,7 +24,7 @@
             android:layout_marginEnd="16dp"
             android:src="@drawable/ic_receipt"
             app:tint="@color/brand"
-            android:contentDescription="Receipt Icon" />
+            android:contentDescription="@string/receipt_icon_desc" />
 
         <LinearLayout
             android:layout_width="0dp"

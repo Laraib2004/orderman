@@ -1,5 +1,7 @@
 package com.ordrino.orderman;
 
+import android.content.Context;
+
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -46,18 +48,19 @@ public class OrderSummaryAdapter extends FirestoreRecyclerAdapter<OrderItem, Ord
     @Override
     protected void onBindViewHolder(@NonNull OrderItemHolder holder, int position, @NonNull OrderItem model) {
         holder.textViewName.setText(model.getQuantity() + " × " + model.getName());
-        holder.textViewQuantity.setText("On the bill: " + model.getQuantity());
+        Context context = holder.itemView.getContext();
+        holder.textViewQuantity.setText(context.getString(R.string.bill_line_quantity, model.getQuantity()));
         boolean hasNote = model.getNote() != null && !model.getNote().isEmpty();
         holder.textViewNote.setVisibility(hasNote ? View.VISIBLE : View.GONE);
-        if (hasNote) holder.textViewNote.setText("Note: " + model.getNote());
-        holder.textViewPrice.setText(String.format("€%.2f", model.getPrice() * model.getQuantity()));
+        if (hasNote) holder.textViewNote.setText(context.getString(R.string.bill_line_note, model.getNote()));
+        holder.textViewPrice.setText(Money.format(model.getPrice() * model.getQuantity()));
 
         // --- SELECTION LOGIC ---
         final int currentTotalQuantity = model.getQuantity();
         final int currentSelectedQuantity = itemsToPay.getOrDefault(model.getId(), 0);
 
         // "1 of 2" units of this line are being paid now
-        holder.textViewSelectedQuantity.setText(currentSelectedQuantity + " of " + currentTotalQuantity);
+        holder.textViewSelectedQuantity.setText(context.getString(R.string.bill_line_paying, currentSelectedQuantity, currentTotalQuantity));
         holder.buttonSelectionDecrement.setEnabled(currentSelectedQuantity > 0);
         holder.buttonSelectionIncrement.setEnabled(currentSelectedQuantity < currentTotalQuantity);
         // Lines that are (partly) being paid get a green frame

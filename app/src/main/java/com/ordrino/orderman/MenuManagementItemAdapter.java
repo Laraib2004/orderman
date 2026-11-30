@@ -1,5 +1,7 @@
 package com.ordrino.orderman;
 
+import android.content.Context;
+
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -63,10 +65,12 @@ public class MenuManagementItemAdapter extends FirestoreRecyclerAdapter<MenuItem
         String description = model.getDescription();
         holder.textViewDescription.setText(description);
         holder.textViewDescription.setVisibility(description == null || description.isEmpty() ? View.GONE : View.VISIBLE);
-        String vat = model.getVatRate() != null ? " · VAT " + VatRate.normalize(model.getVatRate()) + "%" : "";
-        holder.textViewPrice.setText(String.format("€%.2f", model.getPrice()) + vat);
-        holder.textViewCategory.setText(model.getCategory() + " · "
-                + holder.itemView.getContext().getString(Station.label(Station.of(model))));
+        Context context = holder.itemView.getContext();
+        String vat = model.getVatRate() != null
+                ? " · " + context.getString(R.string.menu_vat_short, VatRate.normalize(model.getVatRate())) : "";
+        holder.textViewPrice.setText(Money.format(model.getPrice()) + vat);
+        holder.textViewCategory.setText(Lang.label(context, R.array.category_item, R.array.category_item_labels, model.getCategory())
+                + " · " + context.getString(Station.label(Station.of(model))));
         holder.textViewAvailable.setVisibility(model.isAvailable() ? View.GONE : View.VISIBLE);
     }
 

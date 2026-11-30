@@ -48,7 +48,7 @@ public class ArchivedOrdersActivity extends BaseActivity {
         if (getIntent().hasExtra(EXTRA_RESTAURANT_ID)) {
             restaurantId = getIntent().getStringExtra(EXTRA_RESTAURANT_ID);
         } else {
-            Toast.makeText(this, "Error: Restaurant ID not found.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -62,13 +62,13 @@ public class ArchivedOrdersActivity extends BaseActivity {
     // Method to show the confirmation dialog
     private void showConfirmationDialog() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Confirm Archive Deletion")
-                .setMessage("This operation should only be done after closing for the day, as it is irreversible. Are you sure you want to clear the archived orders?")
-                .setPositiveButton("Clear Archive", (dialog, which) -> {
+                .setTitle(R.string.archive_clear_title)
+                .setMessage(R.string.archive_clear_message)
+                .setPositiveButton(R.string.archive_clear, (dialog, which) -> {
                     // User confirmed, proceed with deletion
                     clearArchivedOrders();
                 })
-                .setNegativeButton("Cancel", (dialog, which) -> {
+                .setNegativeButton(R.string.cancel, (dialog, which) -> {
                     // User canceled, do nothing
                     dialog.dismiss();
                 })
@@ -118,7 +118,7 @@ public class ArchivedOrdersActivity extends BaseActivity {
                 .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     if (queryDocumentSnapshots.isEmpty()) {
-                        Toast.makeText(this, "No archived orders to delete.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, R.string.archive_none, Toast.LENGTH_SHORT).show();
                         return;
                     }
 
@@ -130,16 +130,16 @@ public class ArchivedOrdersActivity extends BaseActivity {
                     batch.commit()
                             .addOnSuccessListener(aVoid -> {
                                 Log.d(TAG, "Batch delete successful.");
-                                Toast.makeText(this, "Archive cleared successfully!", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, R.string.archive_cleared, Toast.LENGTH_SHORT).show();
                             })
                             .addOnFailureListener(e -> {
                                 Log.e(TAG, "Error performing batch delete.", e);
-                                Toast.makeText(this, "Failed to clear archive.", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, R.string.archive_clear_failed, Toast.LENGTH_SHORT).show();
                             });
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Error getting documents for deletion.", e);
-                    Toast.makeText(this, "Failed to retrieve orders.", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.archive_load_failed, Toast.LENGTH_SHORT).show();
                 });
     }
 

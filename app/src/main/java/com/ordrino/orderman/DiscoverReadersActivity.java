@@ -18,6 +18,8 @@ import android.os.Bundle;
 import android.util.Log;
 import android.widget.Toast;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -98,7 +100,7 @@ public class DiscoverReadersActivity extends BaseActivity {
             backendUrl = getIntent().getStringExtra(EXTRA_BACKEND_URL);
         }
         else {
-            Toast.makeText(this, "Error: Order information missing.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.order_info_missing, Toast.LENGTH_LONG).show();
             Log.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
             finish();
             return;
@@ -143,7 +145,7 @@ public class DiscoverReadersActivity extends BaseActivity {
                 Terminal.initTerminal(getApplicationContext(), logLevel, tokenProvider, listener);
             } catch (TerminalException e) {
                 Log.e(TAG, "Failed to initialise Stripe Terminal", e);
-                Toast.makeText(this, "Card reader could not start: " + e.getErrorMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, getString(R.string.reader_start_failed, e.getErrorMessage()), Toast.LENGTH_LONG).show();
                 setResult(RESULT_CANCELED);
                 finish();
                 return;
@@ -182,7 +184,7 @@ public class DiscoverReadersActivity extends BaseActivity {
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             startTerminal();
         } else {
-            Toast.makeText(this, "Location permission is required for card payments.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.reader_location_needed, Toast.LENGTH_LONG).show();
             setResult(RESULT_CANCELED);
             finish();
         }
@@ -192,8 +194,8 @@ public class DiscoverReadersActivity extends BaseActivity {
     public void onDiscoverReaders() {
         if (isDiscovering) return;
         isDiscovering = true;
-        // Simulated reader only for debug builds; release builds take real cards.
-        TapToPayDiscoveryConfiguration configDiscover = new TapToPayDiscoveryConfiguration(BuildConfig.DEBUG);
+        // Simulated reader in debug builds (unless built with -PrealCardReader=true); release takes real cards
+        TapToPayDiscoveryConfiguration configDiscover = new TapToPayDiscoveryConfiguration(BuildConfig.SIMULATED_CARD_READER);
 
 
         discoverCancelable = Terminal.getInstance().discoverReaders(
@@ -203,7 +205,7 @@ public class DiscoverReadersActivity extends BaseActivity {
                     if (readers.isEmpty()) {
                         Log.d(TAG, "No readers found. Please try again.");
                         runOnUiThread(() -> {
-                            Toast.makeText(this, "No readers found. Please try again.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, R.string.reader_none_found, Toast.LENGTH_LONG).show();
                             finish();
                         });
                         return;
@@ -226,9 +228,16 @@ public class DiscoverReadersActivity extends BaseActivity {
 
                                 @Override
                                 public void onFailure(Exception e) {
-                                    Toast.makeText(DiscoverReadersActivity.this,
-                                            "Card payments are not ready: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                                    finish();
+                                    // Usually something to fix in "Restaurant details": keep it on
+                                    // screen until read, a short pop-up is easily missed
+                                    Log.e(TAG, "Terminal location failed", e);
+                                    if (isFinishing()) return;
+                                    new MaterialAlertDialogBuilder(DiscoverReadersActivity.this)
+                                            .setTitle(R.string.no_nfc_title)
+                                            .setMessage(getString(R.string.reader_not_ready, e.getMessage()))
+                                            .setCancelable(false)
+                                            .setPositiveButton(R.string.ok, (d, w) -> finish())
+                                            .show();
                                 }
                             });
                 },
@@ -245,7 +254,7 @@ public class DiscoverReadersActivity extends BaseActivity {
                         // Placeholder for handling exception
                         Log.e(TAG, "Reader discovery failed", e);
                         runOnUiThread(() -> {
-                            Toast.makeText(DiscoverReadersActivity.this, "Reader discovery failed.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(DiscoverReadersActivity.this, R.string.reader_search_failed, Toast.LENGTH_LONG).show();
                             finish();
                         });
                     }
@@ -286,7 +295,7 @@ public class DiscoverReadersActivity extends BaseActivity {
                     public void onFailure(@NonNull TerminalException e) {
                         Log.e(TAG, "Failed to connect to reader", e);
                         runOnUiThread(() -> {
-                            Toast.makeText(DiscoverReadersActivity.this, "Could not start the card reader: " + e.getErrorMessage(), Toast.LENGTH_LONG).show();
+                            Toast.makeText(DiscoverReadersActivity.this, getString(R.string.reader_start_failed, e.getErrorMessage()), Toast.LENGTH_LONG).show();
                             finish();
                         });
                     }
@@ -319,7 +328,7 @@ public class DiscoverReadersActivity extends BaseActivity {
                 public void onFailure(TerminalException e) {
                     Log.e(TAG, "Failed to cancel discovery", e);
                     runOnUiThread(() -> {
-                        Toast.makeText(DiscoverReadersActivity.this, "Failed to cancel discovery.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(DiscoverReadersActivity.this, R.string.reader_stop_failed, Toast.LENGTH_SHORT).show();
                         finish();
                     });
                 }
@@ -343,7 +352,7 @@ public class DiscoverReadersActivity extends BaseActivity {
                     Log.e(TAG, "Failed to disconnect reader", e);
                     isDiscovering = false;
                     runOnUiThread(() -> {
-                        Toast.makeText(DiscoverReadersActivity.this, "Failed to disconnect reader.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(DiscoverReadersActivity.this, R.string.reader_disconnect_failed, Toast.LENGTH_SHORT).show();
                         finish();
                     });
                 }

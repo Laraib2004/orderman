@@ -15,12 +15,12 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -30,15 +30,8 @@ import java.util.Map;
  */
 public class RestaurantSettingsActivity extends BaseActivity {
 
-    // Printer departments the manager can set: VAT code -> label
-    private static final Map<String, String> DEPARTMENT_LABELS = new LinkedHashMap<>();
-    static {
-        DEPARTMENT_LABELS.put("22", "VAT 22%");
-        DEPARTMENT_LABELS.put("10", "VAT 10%");
-        DEPARTMENT_LABELS.put("5", "VAT 5%");
-        DEPARTMENT_LABELS.put("4", "VAT 4%");
-        DEPARTMENT_LABELS.put(EpsonFiscalPrinter.TIP_DEPARTMENT_KEY, "Tips (no VAT)");
-    }
+    // Printer departments the manager can set, by VAT code (and tips)
+    private static final String[] DEPARTMENTS = {"22", "10", "5", "4", EpsonFiscalPrinter.TIP_DEPARTMENT_KEY};
 
     private DocumentReference restaurantRef;
     private EditText name, address, postalCode, city, province, vatNumber, printerIp;
@@ -76,7 +69,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         cardMode = findViewById(R.id.radio_card_mode);
         save = findViewById(R.id.button_save_settings);
 
-        ArrayAdapter<VatRate> vatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, VatRate.ALL);
+        ArrayAdapter<String> vatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, VatRate.labels(this));
         vatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         defaultVat.setAdapter(vatAdapter);
         addDepartmentFields();
@@ -89,7 +82,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         save.setEnabled(false);
         restaurantRef.get()
                 .addOnSuccessListener(this::show)
-                .addOnFailureListener(e -> Toast.makeText(this, "Could not load: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                .addOnFailureListener(e -> Toast.makeText(this, getString(R.string.settings_load_failed, e.getMessage()), Toast.LENGTH_LONG).show());
         save.setOnClickListener(v -> saveSettings());
         findViewById(R.id.button_card_payments).setOnClickListener(v -> {
             if (retryStatusOnClick) loadCardPaymentStatus();
@@ -107,14 +100,16 @@ public class RestaurantSettingsActivity extends BaseActivity {
     private void addDepartmentFields() {
         LinearLayout group = findViewById(R.id.group_departments);
         float density = getResources().getDisplayMetrics().density;
-        for (Map.Entry<String, String> entry : DEPARTMENT_LABELS.entrySet()) {
+        for (String department : DEPARTMENTS) {
+            String text = EpsonFiscalPrinter.TIP_DEPARTMENT_KEY.equals(department)
+                    ? getString(R.string.vat_tips) : getString(R.string.vat_short, department);
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setMinimumHeight(Math.round(56 * density));
 
             TextView label = new TextView(this);
-            label.setText(entry.getValue());
+            label.setText(text);
             label.setTextSize(18);
             label.setTextColor(getColor(R.color.text_primary));
             row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -123,11 +118,11 @@ public class RestaurantSettingsActivity extends BaseActivity {
             number.setInputType(InputType.TYPE_CLASS_NUMBER);
             number.setTextSize(20);
             number.setGravity(Gravity.CENTER);
-            number.setHint(EpsonFiscalPrinter.departmentFor(entry.getKey(), null));
-            number.setContentDescription("Printer department for " + entry.getValue());
+            number.setHint(EpsonFiscalPrinter.departmentFor(department, null));
+            number.setContentDescription(getString(R.string.epson_department_desc, text));
             row.addView(number, new LinearLayout.LayoutParams(Math.round(88 * density), LinearLayout.LayoutParams.WRAP_CONTENT));
 
-            departmentFields.put(entry.getKey(), number);
+            departmentFields.put(department, number);
             group.addView(row);
         }
     }
@@ -152,15 +147,21 @@ public class RestaurantSettingsActivity extends BaseActivity {
             String message;
             try {
                 EpsonFiscalPrinter.Result result = EpsonFiscalPrinter.checkStatus(ip);
-                message = result.success ? getString(R.string.epson_test_ok) : result.message;
+                message = result.success ? getString(R.string.epson_test_ok)
+                        : getString(R.string.epson_test_failed, result.message(this));
             } catch (Exception e) {
-                message = getString(R.string.epson_test_failed, e.getMessage());
+                message = getString(R.string.epson_test_failed, EpsonFiscalPrinter.describe(this, e));
             }
             final String shown = message;
             runOnUiThread(() -> {
                 test.setEnabled(true);
                 test.setText(R.string.epson_test);
-                Toast.makeText(this, shown, Toast.LENGTH_LONG).show();
+                if (isFinishing()) return;
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.epson_test_title)
+                        .setMessage(shown)
+                        .setPositiveButton(R.string.ok, null)
+                        .show();
             });
         }).start();
     }
@@ -251,7 +252,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
 
     private void saveSettings() {
         if (text(name).isEmpty()) {
-            name.setError("Please type the restaurant name");
+            name.setError(getString(R.string.settings_name_missing));
             name.requestFocus();
             return;
         }
@@ -268,7 +269,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         updates.put("city", text(city));
         updates.put("province", text(province).toUpperCase());
         updates.put("vat_number", text(vatNumber).toUpperCase().replace(" ", ""));
-        updates.put("default_vat_rate", ((VatRate) defaultVat.getSelectedItem()).code);
+        updates.put("default_vat_rate", VatRate.ALL.get(defaultVat.getSelectedItemPosition()).code);
         updates.put("receipt_mode", epson ? PaymentSettings.RECEIPTS_EPSON : PaymentSettings.RECEIPTS_ACUBE);
         updates.put("epson_printer_ip", text(printerIp));
         Map<String, String> departments = new HashMap<>();
@@ -288,7 +289,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
                 })
                 .addOnFailureListener(e -> {
                     save.setEnabled(true);
-                    Toast.makeText(this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.not_saved, e.getMessage()), Toast.LENGTH_LONG).show();
                 });
     }
 

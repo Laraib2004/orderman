@@ -63,6 +63,14 @@ public class PaymentActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_payment);
         Log.d(TAG, "Starting PaymentActivity");
+        // Rebuilt by Android in the middle of a payment (e.g. after Stripe's card screen):
+        // the first instance's payment is still running, so never start a second one.
+        // The manifest's configChanges avoid this; this is the safety net.
+        if (savedInstanceState != null) {
+            setResult(RESULT_CANCELED);
+            finish();
+            return;
+        }
 
         if (getIntent().hasExtra(EXTRA_TABLE_TOTAL_PRICE) &&
                 getIntent().hasExtra(EXTRA_RESTAURANT_ID) &&
@@ -82,7 +90,7 @@ public class PaymentActivity extends BaseActivity {
             backendUrl = getIntent().getStringExtra(EXTRA_BACKEND_URL);
         }
         else {
-            Toast.makeText(this, "Error: Order information missing.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.order_info_missing, Toast.LENGTH_LONG).show();
             Log.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
             finish();
             return;
@@ -102,14 +110,14 @@ public class PaymentActivity extends BaseActivity {
                     @Override
                     public void onAlreadyCompleted(String invoiceUrl, String fiscalError) {
                         // An earlier try went through but its answer was lost: don't take the card again
-                        Toast.makeText(PaymentActivity.this, "This payment was already completed.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(PaymentActivity.this, R.string.card_already_paid, Toast.LENGTH_LONG).show();
                         paymentCompleted(invoiceUrl, fiscalError);
                     }
 
                     @Override
                     public void onFailure(Exception e) {
                         Log.e(TAG, "Failed to create PaymentIntent via backend", e);
-                        cancelWith("Could not prepare the card payment: " + e.getMessage());
+                        cancelWith(getString(R.string.card_prepare_failed, e.getMessage()));
                     }
                 });
     }
@@ -132,7 +140,7 @@ public class PaymentActivity extends BaseActivity {
                             @Override
                             public void onFailure(@NotNull TerminalException exception) {
                                 Log.e(TAG, "Failed to confirm PaymentIntent: " + exception.getErrorMessage());
-                                cancelWith("Payment failed: " + exception.getErrorMessage());
+                                cancelWith(getString(R.string.card_payment_failed, exception.getErrorMessage()));
                             }
                         });
                     }
@@ -140,7 +148,7 @@ public class PaymentActivity extends BaseActivity {
                     @Override
                     public void onFailure(@NotNull TerminalException exception) {
                         Log.e(TAG, "Failed to collect payment method: " + exception.getErrorMessage());
-                        cancelWith("Payment cancelled or failed.");
+                        cancelWith(getString(R.string.card_cancelled_or_failed));
                     }
                 }, new CollectConfiguration.Builder().build());
             }
@@ -148,7 +156,7 @@ public class PaymentActivity extends BaseActivity {
             @Override
             public void onFailure(@NotNull TerminalException exception) {
                 Log.e(TAG, "Failed to retrieve PaymentIntent: " + exception.getErrorMessage());
-                cancelWith("Could not start the card payment. Check the internet.");
+                cancelWith(getString(R.string.card_start_failed));
             }
         });
     }
@@ -177,14 +185,12 @@ public class PaymentActivity extends BaseActivity {
                             return;
                         }
                         new MaterialAlertDialogBuilder(PaymentActivity.this)
-                                .setTitle("Payment not confirmed yet")
-                                .setMessage("The card was accepted, but the server did not confirm the payment ("
-                                        + e.getMessage() + ").\n\nCheck the internet and tap \"Try again\". "
-                                        + "The card will NOT be charged twice.")
+                                .setTitle(R.string.card_not_confirmed_title)
+                                .setMessage(getString(R.string.card_not_confirmed_message, e.getMessage()))
                                 .setCancelable(false)
-                                .setPositiveButton("Try again", (d, w) -> capture(tokenProvider, paymentIntentId, 0))
-                                .setNegativeButton("Close", (d, w) -> cancelWith(
-                                        "Not confirmed. Pay again with the same items: the card will not be charged twice."))
+                                .setPositiveButton(R.string.try_again, (d, w) -> capture(tokenProvider, paymentIntentId, 0))
+                                .setNegativeButton(R.string.close, (d, w) -> cancelWith(
+                                        getString(R.string.card_not_confirmed_closed)))
                                 .show();
                     }
                 });
@@ -198,17 +204,17 @@ public class PaymentActivity extends BaseActivity {
 
         // The card was charged, so the table is paid even if the fiscal receipt failed.
         if (invoiceUrl == null || invoiceUrl.isEmpty()) {
-            Toast.makeText(this, "Card charged, but NO fiscal receipt was issued: " + fiscalError
-                    + "\nIssue the receipt manually.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.card_charged_no_receipt, fiscalError), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        Toast.makeText(this, "Paid.", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, R.string.paid, Toast.LENGTH_LONG).show();
         addReceiptToHistory(invoiceUrl, tableId, restaurantId);
         Intent qr = new Intent(this, InvoiceQRCodeActivity.class);
         qr.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
         qr.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
         qr.putExtra(EXTRA_TABLE_ID, tableId);
+        qr.putExtra(InvoiceQRCodeActivity.EXTRA_PAID_WITH, "stripe");
         startActivity(qr);
         finish();
     }
@@ -256,6 +262,7 @@ public class PaymentActivity extends BaseActivity {
         receiptData.put("url", url);
         receiptData.put("timestamp", new Date());
         receiptData.put("voided", false);
+        receiptData.put("paid_with", "stripe");
 
         historyRef.add(receiptData)
                 .addOnSuccessListener(documentReference -> {

@@ -6,7 +6,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
-import java.text.SimpleDateFormat;
+import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -38,17 +38,19 @@ public class ReceiptAdapter extends RecyclerView.Adapter<ReceiptAdapter.ReceiptV
         Receipt currentReceipt = receiptList.get(position);
 
         // Use the correct IDs from your XML to set the text
-        String label = "Receipt " + (getItemCount() - position);
-        holder.textViewInfo.setText(currentReceipt.isVoided() ? label + " (VOIDED)" : label);
+        int number = getItemCount() - position;
+        holder.textViewInfo.setText(holder.itemView.getContext().getString(
+                currentReceipt.isVoided() ? R.string.receipt_label_voided : R.string.receipt_label, number));
 
         // Format and set the timestamp
         Date timestamp = currentReceipt.getTimestamp();
         if (timestamp != null) {
-            SimpleDateFormat sdf = new SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault());
-            String formattedDate = sdf.format(timestamp);
+            // Written the way the app's language writes dates (30.11.26 10:17 in German)
+            DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault());
+            String formattedDate = format.format(timestamp);
             holder.textViewDate.setText(formattedDate);
         } else {
-            holder.textViewDate.setText("Date N/A");
+            holder.textViewDate.setText(R.string.receipt_no_date);
         }
 
         // Set the click listener on the entire item view
