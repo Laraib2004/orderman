@@ -124,6 +124,38 @@
             android:textAppearance="@style/Ordrino.Text.Hint"
             android:textSize="15sp" />
 
+        <!-- Quick notes for the waiters, e.g. the flavours of a grill (see QuickNotes) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/settings_quick_notes_title"
+            android:textAppearance="@style/Ordrino.Text.Heading"
+            android:textSize="19sp" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:hint="@string/settings_quick_notes_hint">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/edit_settings_quick_notes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="top"
+                android:inputType="textCapSentences|textMultiLine"
+                android:minHeight="120dp"
+                android:textSize="18sp" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_quick_notes_help"
+            android:textAppearance="@style/Ordrino.Text.Hint"
+            android:textSize="15sp" />
+
         <!-- Fiscal receipts: A-Cube (digital, QR code) or the restaurant's own Epson fiscal printer -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
@@ -163,6 +195,14 @@
                         android:layout_height="wrap_content"
                         android:minHeight="56dp"
                         android:text="@string/receipts_epson"
+                        android:textSize="18sp" />
+
+                    <RadioButton
+                        android:id="@+id/radio_receipts_register"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/receipts_register"
                         android:textSize="18sp" />
                 </RadioGroup>
 

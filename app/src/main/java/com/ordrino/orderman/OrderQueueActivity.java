@@ -16,12 +16,14 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,6 +44,7 @@ public class OrderQueueActivity extends BaseActivity {
     private String restaurantId;
     private TextView emptyView;
     private static final int MENU_SERVED = 1;
+    private static final int MENU_ALL_SERVED = 2;
     // Only tickets of this station are shown; null = every station
     private String stationFilter;
     private List<Order> allOpenTickets = new ArrayList<>();
@@ -79,6 +82,8 @@ public class OrderQueueActivity extends BaseActivity {
         menu.add(Menu.NONE, MENU_SERVED, Menu.NONE, R.string.title_served)
                 .setIcon(R.drawable.outline_archive_24)
                 .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS | android.view.MenuItem.SHOW_AS_ACTION_WITH_TEXT);
+        menu.add(Menu.NONE, MENU_ALL_SERVED, Menu.NONE, R.string.queue_all_served)
+                .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
         return true;
     }
 
@@ -88,6 +93,10 @@ public class OrderQueueActivity extends BaseActivity {
             Intent intent = new Intent(this, ArchivedOrdersActivity.class);
             intent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
             startActivity(intent);
+            return true;
+        }
+        if (item.getItemId() == MENU_ALL_SERVED) {
+            confirmAllServed();
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -156,6 +165,44 @@ public class OrderQueueActivity extends BaseActivity {
         }
         adapter.updateData(shown);
         showEmptyState(recyclerViewOrderQueue, emptyView, shown.isEmpty());
+    }
+
+    /**
+     * For restaurants that handle the tickets elsewhere, e.g. on their own till: every open ticket
+     * shown (of the chosen station) moves to "Served" at once, instead of one tap per ticket.
+     */
+    private void confirmAllServed() {
+        List<Order> open = new ArrayList<>();
+        for (Order ticket : allOpenTickets) {
+            if (stationFilter == null || ticket.getStation() == null || stationFilter.equals(ticket.getStation())) {
+                open.add(ticket);
+            }
+        }
+        if (open.isEmpty()) {
+            Toast.makeText(this, R.string.queue_nothing_open, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.queue_all_served_title, open.size()))
+                .setMessage(R.string.queue_all_served_message)
+                .setPositiveButton(R.string.queue_all_served, (d, w) -> markServed(open))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void markServed(List<Order> tickets) {
+        // A batch holds at most 500 writes
+        for (int start = 0; start < tickets.size(); start += 500) {
+            WriteBatch batch = db.batch();
+            for (Order ticket : tickets.subList(start, Math.min(start + 500, tickets.size()))) {
+                batch.update(ticket.getDocumentReference(), "status", "Served");
+            }
+            batch.commit().addOnFailureListener(e -> {
+                AppLog.e(TAG, "Marking all tickets served failed", e);
+                Toast.makeText(this, getString(R.string.ticket_update_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+            });
+        }
+        Toast.makeText(this, getString(R.string.queue_all_served_done, tickets.size()), Toast.LENGTH_SHORT).show();
     }
 
     private void setUpStationChips() {

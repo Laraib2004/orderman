@@ -18,9 +18,11 @@ import android.widget.Toast;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -34,7 +36,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
     private static final String[] DEPARTMENTS = {"22", "10", "5", "4", EpsonFiscalPrinter.TIP_DEPARTMENT_KEY};
 
     private DocumentReference restaurantRef;
-    private EditText name, address, postalCode, city, province, vatNumber, printerIp;
+    private EditText name, address, postalCode, city, province, vatNumber, printerIp, quickNotes;
     private final Map<String, EditText> departmentFields = new HashMap<>();
     private RadioGroup receipts, cardMode;
     private String backendUrl;
@@ -63,6 +65,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         city = findViewById(R.id.edit_settings_city);
         province = findViewById(R.id.edit_settings_province);
         vatNumber = findViewById(R.id.edit_settings_vat_number);
+        quickNotes = findViewById(R.id.edit_settings_quick_notes);
         printerIp = findViewById(R.id.edit_epson_ip);
         defaultVat = findViewById(R.id.spinner_settings_default_vat);
         receipts = findViewById(R.id.radio_receipts);
@@ -238,10 +241,12 @@ public class RestaurantSettingsActivity extends BaseActivity {
         province.setText(doc.getString("province"));
         vatNumber.setText(doc.getString("vat_number"));
         defaultVat.setSelection(VatRate.indexOf(doc.getString("default_vat_rate")));
+        quickNotes.setText(QuickNotes.toText(QuickNotes.of(this, doc)));
         backendUrl = doc.getString("api_domain");
 
         PaymentSettings payments = PaymentSettings.from(doc);
-        receipts.check(payments.printsOnEpson() ? R.id.radio_receipts_epson : R.id.radio_receipts_acube);
+        receipts.check(payments.printsOnEpson() ? R.id.radio_receipts_epson
+                : payments.paidOnOwnRegister() ? R.id.radio_receipts_register : R.id.radio_receipts_acube);
         printerIp.setText(payments.printerIp);
         for (Map.Entry<String, EditText> field : departmentFields.entrySet()) {
             String stored = payments.departments.get(field.getKey());
@@ -272,7 +277,12 @@ public class RestaurantSettingsActivity extends BaseActivity {
         updates.put("province", text(province).toUpperCase());
         updates.put("vat_number", text(vatNumber).toUpperCase().replace(" ", ""));
         updates.put("default_vat_rate", VatRate.ALL.get(defaultVat.getSelectedItemPosition()).code);
-        updates.put("receipt_mode", epson ? PaymentSettings.RECEIPTS_EPSON : PaymentSettings.RECEIPTS_ACUBE);
+        // Unchanged defaults are not stored, so they keep following the app's language
+        List<String> notes = QuickNotes.fromText(text(quickNotes));
+        updates.put(QuickNotes.FIELD, notes.equals(QuickNotes.defaults(this)) ? FieldValue.delete() : notes);
+        boolean register = receipts.getCheckedRadioButtonId() == R.id.radio_receipts_register;
+        updates.put("receipt_mode", epson ? PaymentSettings.RECEIPTS_EPSON
+                : register ? PaymentSettings.RECEIPTS_REGISTER : PaymentSettings.RECEIPTS_ACUBE);
         updates.put("epson_printer_ip", text(printerIp));
         Map<String, String> departments = new HashMap<>();
         for (Map.Entry<String, EditText> field : departmentFields.entrySet()) {

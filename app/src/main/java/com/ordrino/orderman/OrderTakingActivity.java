@@ -81,6 +81,9 @@ public class OrderTakingActivity extends BaseActivity
     // Adapters
     private MenuItemAdapter menuAdapter;
     private CategoryFilterAdapter categoryAdapter;
+    private boolean searching;
+    // The restaurant's quick notes (see QuickNotes); the defaults until they are loaded
+    private List<String> noteSuggestions;
 
     // Data State
     private String restaurantId;
@@ -146,7 +149,9 @@ public class OrderTakingActivity extends BaseActivity
 
         // 3. Setup Categories
         String[] categoryArray = getResources().getStringArray(R.array.category_item);
-        List<String> allCategories = Arrays.asList(categoryArray);
+        List<String> allCategories = new ArrayList<>(Arrays.asList(categoryArray));
+        // Same order as the menu below: main dishes first
+        allCategories.sort((a, b) -> MenuItemAdapter.categoryRank(a) - MenuItemAdapter.categoryRank(b));
         categoryAdapter = new CategoryFilterAdapter(allCategories, this);
         recyclerViewCategories.setAdapter(categoryAdapter);
 
@@ -171,6 +176,8 @@ public class OrderTakingActivity extends BaseActivity
 
             setTitle(getString(R.string.table_number, tableNumber));
             updateTableInfoDisplay();
+            db.collection("restaurants").document(restaurantId).get()
+                    .addOnSuccessListener(restaurant -> noteSuggestions = QuickNotes.of(this, restaurant));
 
             // 5. Initialize Menu Adapter (Fix: Done once here)
             setUpMenuRecyclerView();
@@ -203,6 +210,12 @@ public class OrderTakingActivity extends BaseActivity
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
             @Override public void afterTextChanged(Editable text) {
+                // Searching looks through the whole menu, whatever category is selected
+                boolean nowSearching = !text.toString().trim().isEmpty();
+                if (nowSearching != searching) {
+                    searching = nowSearching;
+                    if (!currentSelectedCategories.isEmpty()) setUpMenuRecyclerView();
+                }
                 if (menuAdapter != null) menuAdapter.setSearchText(text.toString());
             }
         });
@@ -262,7 +275,7 @@ public class OrderTakingActivity extends BaseActivity
                 .orderBy("name", Query.Direction.ASCENDING);
 
         // Apply Category Filter
-        if (!currentSelectedCategories.isEmpty()) {
+        if (!currentSelectedCategories.isEmpty() && !searching) {
             query = query.whereIn("category", new ArrayList<>(currentSelectedCategories));
             Log.d(TAG, "Filtering by: " + currentSelectedCategories.toString());
         }
@@ -395,8 +408,10 @@ public class OrderTakingActivity extends BaseActivity
         View form = getLayoutInflater().inflate(R.layout.dialog_item_note, null);
         EditText noteField = form.findViewById(R.id.edit_item_note);
         ChipGroup quickNotes = form.findViewById(R.id.chips_quick_notes);
-        for (int i = 0; i < quickNotes.getChildCount(); i++) {
-            View chip = quickNotes.getChildAt(i);
+        for (String suggestion : noteSuggestions != null ? noteSuggestions : QuickNotes.defaults(this)) {
+            Chip chip = (Chip) getLayoutInflater().inflate(R.layout.item_quick_note_chip, quickNotes, false);
+            chip.setText(suggestion);
+            quickNotes.addView(chip);
             chip.setOnClickListener(v -> {
                 String current = noteField.getText().toString().trim();
                 String add = ((Chip) v).getText().toString();

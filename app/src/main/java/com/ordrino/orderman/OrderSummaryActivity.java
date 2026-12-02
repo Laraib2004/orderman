@@ -163,6 +163,12 @@ public class OrderSummaryActivity extends BaseActivity {
                 if (document.exists()) {
                     backendUrl = document.getString("api_domain");
                     paymentSettings = PaymentSettings.from(document);
+                    // Paid on the restaurant's own till: one button instead of Cash and Card
+                    if (paymentSettings.paidOnOwnRegister()) {
+                        buttonCardPayment.setVisibility(View.GONE);
+                        if (orderSummaryAdapter != null) updatePaymentButtonTotalPrice();
+                        else buttonCashPayment.setText(R.string.pay_register);
+                    }
                     String defaultVat = document.getString("default_vat_rate");
                     if (defaultVat != null) restaurantDefaultVat = defaultVat;
                 }
@@ -171,6 +177,10 @@ public class OrderSummaryActivity extends BaseActivity {
 
 
         buttonCashPayment.setOnClickListener(v -> {
+            if (paymentSettings.paidOnOwnRegister()) {
+                confirmPaidOnRegister();
+                return;
+            }
             // Digital receipts (A-Cube) need the internet; an Epson printer only needs the Wi-Fi
             if (!paymentSettings.printsOnEpson() && !hasInternet()) {
                 showOfflineMessage(getString(R.string.offline_acube));
@@ -612,6 +622,25 @@ public class OrderSummaryActivity extends BaseActivity {
      * Card payment on the restaurant's own terminal (e.g. Nexi): staff type the amount into the
      * terminal; once it says approved, the receipt is issued as an electronic payment.
      */
+    private void confirmPaidOnRegister() {
+        Map<String, Integer> itemsToPay = orderSummaryAdapter.getItemsToPay();
+        if (itemsToPay.isEmpty()) {
+            Toast.makeText(this, getString(R.string.bill_choose_first), Toast.LENGTH_LONG).show();
+            return;
+        }
+        double total = 0.0;
+        for (OrderItem item : createOrderItemListFromSelection(itemsToPay)) total += item.getPrice() * item.getQuantity();
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.pay_register_title, Money.format(Money.round(total))))
+                .setMessage(R.string.pay_register_message)
+                .setPositiveButton(R.string.pay_register, (d, w) -> {
+                    Toast.makeText(this, R.string.pay_register_done, Toast.LENGTH_SHORT).show();
+                    finalizeSelectedItemsPayment(itemsToPay);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
     private void confirmOwnTerminalPayment(ArrayList<OrderItem> items, double grandTotal, double subTotal, double tipAmount) {
         hideProgressBar();
         new MaterialAlertDialogBuilder(this)
@@ -925,7 +954,8 @@ public class OrderSummaryActivity extends BaseActivity {
 
         boolean nothingSelected = totalPriceOfSelectedItems <= 0;
         String priceText = Money.format(totalPriceOfSelectedItems);
-        buttonCashPayment.setText(nothingSelected ? getString(R.string.pay_cash) : getString(R.string.pay_cash) + " " + priceText);
+        String cash = getString(paymentSettings.paidOnOwnRegister() ? R.string.pay_register : R.string.pay_cash);
+        buttonCashPayment.setText(nothingSelected ? cash : cash + " " + priceText);
         buttonCardPayment.setText(nothingSelected ? getString(R.string.pay_card) : getString(R.string.pay_card) + " " + priceText);
         buttonSelectAll.setEnabled(!orderSummaryAdapter.isEverythingSelected());
     }

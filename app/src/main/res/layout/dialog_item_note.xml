@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Note for one portion of a dish, e.g. "lactose intolerant". Tapping a quick note adds it. -->
+<!-- Note for one portion of a dish, e.g. "lactose intolerant". Tapping a quick note (see QuickNotes) adds it. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -11,50 +11,7 @@
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/chips_quick_notes"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <com.google.android.material.chip.Chip
-            style="@style/Widget.Material3.Chip.Suggestion"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/note_lactose"
-            android:textSize="17sp" />
-
-        <com.google.android.material.chip.Chip
-            style="@style/Widget.Material3.Chip.Suggestion"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/note_gluten"
-            android:textSize="17sp" />
-
-        <com.google.android.material.chip.Chip
-            style="@style/Widget.Material3.Chip.Suggestion"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/note_nuts"
-            android:textSize="17sp" />
-
-        <com.google.android.material.chip.Chip
-            style="@style/Widget.Material3.Chip.Suggestion"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/note_vegetarian"
-            android:textSize="17sp" />
-
-        <com.google.android.material.chip.Chip
-            style="@style/Widget.Material3.Chip.Suggestion"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/note_no_onion"
-            android:textSize="17sp" />
-
-        <com.google.android.material.chip.Chip
-            style="@style/Widget.Material3.Chip.Suggestion"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/note_well_done"
-            android:textSize="17sp" />
-    </com.google.android.material.chip.ChipGroup>
+        android:layout_height="wrap_content" />
 
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"

@@ -7,12 +7,17 @@ import android.widget.Button; // Import Button
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
+import com.firebase.ui.common.ChangeEventType;
 import com.firebase.ui.firestore.FirestoreRecyclerAdapter;
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
 
 import com.google.android.material.card.MaterialCardView;
+import com.google.firebase.firestore.DocumentSnapshot;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -26,10 +31,56 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     // menuItemId -> notes of the units being added, e.g. "1 × lactose intolerant"
     private final Map<String, String> notes = new HashMap<>();
     private Runnable onDataChanged;
+    // Display position -> position in the loaded menu: only items matching the search, sorted
+    // (see showItems)
+    private final List<Integer> order = new ArrayList<>();
+
+    /** Order of the categories while taking an order: main dishes first, drinks last. */
+    static final List<String> CATEGORY_ORDER = Arrays.asList(
+            "Main Course", "Appetizer", "Snack", "Dessert", "Ice cream", "Soda", "Water", "Beer", "Wine");
+
+    static int categoryRank(String category) {
+        int rank = CATEGORY_ORDER.indexOf(category);
+        return rank >= 0 ? rank : CATEGORY_ORDER.size();
+    }
 
     public MenuItemAdapter(@NonNull FirestoreRecyclerOptions<MenuItem> options) {
         super(options);
         setHasStableIds(true); // Crucial for "Inconsistency detected" errors
+    }
+
+    /** The items matching the search, by category (see CATEGORY_ORDER), then by name. */
+    private void showItems() {
+        order.clear();
+        for (int i = 0; i < getSnapshots().size(); i++) {
+            if (matchesSearch(getSnapshots().get(i))) order.add(i);
+        }
+        order.sort((a, b) -> {
+            MenuItem first = getSnapshots().get(a), second = getSnapshots().get(b);
+            int byCategory = categoryRank(first.getCategory()) - categoryRank(second.getCategory());
+            if (byCategory != 0) return byCategory;
+            String firstName = first.getName() != null ? first.getName() : "";
+            String secondName = second.getName() != null ? second.getName() : "";
+            return firstName.compareToIgnoreCase(secondName);
+        });
+        notifyDataSetChanged();
+    }
+
+    @Override
+    public int getItemCount() {
+        return getSnapshots().isListening(this) ? order.size() : 0;
+    }
+
+    @NonNull
+    @Override
+    public MenuItem getItem(int position) {
+        return getSnapshots().get(order.get(position));
+    }
+
+    @Override
+    public void onChildChanged(@NonNull ChangeEventType type, @NonNull DocumentSnapshot snapshot, int newIndex, int oldIndex) {
+        // Shown in our own order, so any change sorts the list again
+        showItems();
     }
 
     @Override
@@ -46,14 +97,6 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
 
     @Override
     protected void onBindViewHolder(@NonNull MenuItemHolder holder, int position, @NonNull MenuItem model) {
-        // Search works on the loaded menu: items that don't match collapse to nothing
-        boolean visible = matchesSearch(model);
-        holder.itemView.setVisibility(visible ? View.VISIBLE : View.GONE);
-        ViewGroup.LayoutParams params = holder.itemView.getLayoutParams();
-        params.height = visible ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
-        holder.itemView.setLayoutParams(params);
-        if (!visible) return;
-
         holder.textViewName.setText(model.getName());
         holder.textViewPrice.setText(String.format("€%.2f", model.getPrice()));
         String description = model.getDescription();
@@ -85,17 +128,13 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     /** Filters the list by name or description; an empty text shows everything. */
     public void setSearchText(String text) {
         searchText = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
-        notifyDataSetChanged();
+        showItems();
         if (onDataChanged != null) onDataChanged.run();
     }
 
     /** Number of items currently shown, after the search filter. */
     public int getVisibleCount() {
-        int count = 0;
-        for (int i = 0; i < getItemCount(); i++) {
-            if (matchesSearch(getItem(i))) count++;
-        }
-        return count;
+        return getItemCount();
     }
 
     public void setOnDataChangedListener(Runnable onDataChanged) {
