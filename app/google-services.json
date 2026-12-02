@@ -10,6 +10,25 @@
       "client_info": {
         "mobilesdk_app_id": "1:336644695318:android:27a74e9760d10642d95c37",
         "android_client_info": {
+          "package_name": "com.example.orderman"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGkuTzw9lHqvphpiYlx3V5rnV-z6Bf7UM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:336644695318:android:8092d44239aeab1ad95c37",
+        "android_client_info": {
           "package_name": "com.ordrino.orderman"
         }
       },
