@@ -19,6 +19,8 @@ public class MyApplication extends Application {
         // Skip initialization if running in the TTPA process.
         if (TapToPay.isInTapToPayProcess()) return;
 
+        AppLog.init();
+
         // Local testing against the Firebase emulators on the development computer
         // (build with -PuseFirebaseEmulator=true; always off in release builds)
         if (BuildConfig.USE_FIREBASE_EMULATOR) {

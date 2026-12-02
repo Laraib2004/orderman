@@ -209,7 +209,7 @@ public class OrderQueueActivity extends BaseActivity {
         documentReference.update("status", newStatus)
                 .addOnSuccessListener(aVoid -> Log.d(TAG, "Ticket moved to " + newStatus))
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error updating document", e);
+                    AppLog.e(TAG, "Error updating document", e);
                     adapter.notifyDataSetChanged(); // re-enable the button
                     Toast.makeText(this, getString(R.string.ticket_update_failed, e.getMessage()), Toast.LENGTH_LONG).show();
                 });

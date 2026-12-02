@@ -349,7 +349,7 @@
     <string name="reader_location_needed">Für Kartenzahlungen wird die Standortberechtigung gebraucht.</string>
     <string name="reader_none_found">Kein Kartenleser gefunden. Bitte versuche es noch einmal.</string>
     <string name="reader_not_ready">Kartenzahlungen sind nicht bereit: %1$s</string>
-    <string name="reader_search_failed">Der Kartenleser wurde nicht gefunden.</string>
+    <string name="reader_search_failed">Der Kartenleser konnte nicht starten (%1$s): %2$s</string>
     <string name="reader_stop_failed">Die Suche nach dem Kartenleser konnte nicht beendet werden.</string>
     <string name="reader_disconnect_failed">Der Kartenleser konnte nicht getrennt werden.</string>
     <string name="ticket_ordered_at">Bestellt um %1$s</string>
@@ -386,6 +386,20 @@
     <string name="staff_email_invalid">Bitte gib eine gültige E-Mail ein</string>
     <string name="staff_password_short">Mindestens 8 Zeichen</string>
     <string name="version_label">Version %1$s (Build %2$d)</string>
+    <string name="pos_link_button">POS-Verknüpfung (Agenzia delle Entrate)</string>
+    <string name="pos_link_title">Kartenzahlungen mit den Belegen verknüpfen</string>
+    <string name="pos_link_intro">Gesetzlich muss jedes Gerät, das Kartenzahlungen annimmt, im Portal der Agenzia delle Entrate mit deinen Belegen verknüpft werden: Fatture e Corrispettivi → Gestione collegamenti. Verwende diese Angaben:</string>
+    <string name="pos_link_acquirer">Acquirer: %1$s\n(falls nicht in der Liste: Estero, Steuernummer %2$s)</string>
+    <string name="pos_link_account">Numero di convenzionamento: %1$s</string>
+    <string name="pos_link_phones">Tap-to-Pay-Handys (Seriennummer):</string>
+    <string name="pos_link_phone_line">• %1$s\n   zuletzt benutzt %2$s</string>
+    <string name="pos_link_this_phone">(dieses Handy)</string>
+    <string name="pos_link_no_phones">In den letzten 90 Tagen hat kein Handy eine Kartenzahlung angenommen.</string>
+    <string name="pos_link_new_phone">Ein neues oder zurückgesetztes Handy oder eine Neuinstallation von Ordrino bekommt eine neue Nummer: Verknüpfe auch diese, zwischen dem 6. und dem letzten Werktag des zweiten Monats nach der ersten Kartenzahlung.</string>
+    <string name="pos_link_own_terminal">Dein eigenes Kartenterminal (z. B. Nexi, SumUp): Frag deinen Anbieter nach Acquirer, numero di convenzionamento und Terminal-ID und verknüpfe es genauso.</string>
+    <string name="pos_link_copy">Kopieren</string>
+    <string name="pos_link_copied">Kopiert.</string>
+    <string name="pos_link_failed">Die Angaben konnten nicht geladen werden: %1$s</string>
     <string-array name="table_statuses_labels">
         <item>Frei</item>
         <item>Besetzt</item>

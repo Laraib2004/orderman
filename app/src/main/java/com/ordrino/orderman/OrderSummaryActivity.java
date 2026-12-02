@@ -152,7 +152,7 @@ public class OrderSummaryActivity extends BaseActivity {
 
         } else {
             Toast.makeText(this, R.string.open_table_again, Toast.LENGTH_LONG).show();
-            Log.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
+            AppLog.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
             finish();
             return;
         }
@@ -400,14 +400,14 @@ public class OrderSummaryActivity extends BaseActivity {
                     .show();
 
         }).addOnFailureListener(e -> {
-            Log.e(TAG, "Failed to fetch tables for selection: " + e.getMessage(), e);
+            AppLog.e(TAG, "Failed to fetch tables for selection: " + e.getMessage(), e);
             Toast.makeText(this, R.string.tables_load_failed, Toast.LENGTH_SHORT).show();
         });
     }
 
     private void addReceiptToHistory(String url, String tableId, String restaurantId, String paidWith) {
         if (tableId == null || tableId.isEmpty()) {
-            Log.e(TAG, "Table ID is missing, cannot add receipt to history.");
+            AppLog.e(TAG, "Table ID is missing, cannot add receipt to history.");
             return;
         }
 
@@ -428,7 +428,7 @@ public class OrderSummaryActivity extends BaseActivity {
                     Log.d(TAG, "Receipt URL added to history for table " + tableId + " with ID: " + documentReference.getId());
                 })
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error adding receipt to history for table " + tableId, e);
+                    AppLog.e(TAG, "Error adding receipt to history for table " + tableId, e);
                 });
     }
 
@@ -549,7 +549,7 @@ public class OrderSummaryActivity extends BaseActivity {
         }).addOnFailureListener(e -> {
             hideProgressBar();
             Toast.makeText(this, getString(R.string.move_failed, e.getMessage()), Toast.LENGTH_LONG).show();
-            Log.e(TAG, "Transfer transaction failed: ", e);
+            AppLog.e(TAG, "Transfer transaction failed: ", e);
         });
     }
 
@@ -769,7 +769,7 @@ public class OrderSummaryActivity extends BaseActivity {
                                 @Override
                                 public void onFailure(Exception e) {
                                     hideProgressBar();
-                                    Log.e(TAG, "Payment not confirmed", e);
+                                    AppLog.e(TAG, "Payment not confirmed", e);
                                     // The answer may just have been lost: the same operation id makes a retry safe
                                     new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
                                             .setTitle(R.string.payment_not_confirmed)
@@ -785,7 +785,7 @@ public class OrderSummaryActivity extends BaseActivity {
                     hideProgressBar();
                 }
             } else {
-                Log.e(TAG, "Failed to get restaurant document: ", task.getException());
+                AppLog.e(TAG, "Failed to get restaurant document: ", task.getException());
                 hideProgressBar();
             }
         });
@@ -1003,7 +1003,7 @@ public class OrderSummaryActivity extends BaseActivity {
                 })
                 .addOnFailureListener(e -> {
                     Toast.makeText(this, getString(R.string.order_change_failed, e.getMessage()), Toast.LENGTH_LONG).show();
-                    Log.e(TAG, "Quantity update transaction failed: ", e);
+                    AppLog.e(TAG, "Quantity update transaction failed: ", e);
                 });
     }
 
@@ -1127,7 +1127,7 @@ public class OrderSummaryActivity extends BaseActivity {
         }).addOnFailureListener(e -> {
             // ... (Failure logic remains the same)
             hideProgressBar();
-            Log.e(TAG, "Finalize payment transaction failed: ", e);
+            AppLog.e(TAG, "Finalize payment transaction failed: ", e);
             Toast.makeText(OrderSummaryActivity.this, getString(R.string.payment_finalize_failed, e.getMessage()), Toast.LENGTH_LONG).show();
         });
     }
@@ -1184,13 +1184,13 @@ public class OrderSummaryActivity extends BaseActivity {
                             })
                             .addOnFailureListener(e -> {
                                 Toast.makeText(OrderSummaryActivity.this, getString(R.string.order_finalize_failed, e.getMessage()), Toast.LENGTH_LONG).show();
-                                Log.e(TAG, "Failed to commit batch operations for order finalization: " + e.getMessage(), e);
+                                AppLog.e(TAG, "Failed to commit batch operations for order finalization: " + e.getMessage(), e);
                                 hideProgressBar();
                             });
                 })
                 .addOnFailureListener(e -> {
                     Toast.makeText(OrderSummaryActivity.this, getString(R.string.order_finalize_failed, e.getMessage()), Toast.LENGTH_LONG).show();
-                    Log.e(TAG, "Failed to get current order items for finalization: " + e.getMessage(), e);
+                    AppLog.e(TAG, "Failed to get current order items for finalization: " + e.getMessage(), e);
                     hideProgressBar();
                 });
     }

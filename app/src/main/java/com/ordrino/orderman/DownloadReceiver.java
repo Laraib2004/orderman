@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.util.Log;
 
 import androidx.core.content.FileProvider;
 
@@ -59,7 +58,7 @@ public class DownloadReceiver extends BroadcastReceiver {
                             .getString("apk_sha256", null);
                     if (expectedSha256 != null && !expectedSha256.isEmpty()
                             && !expectedSha256.equals(sha256Of(file))) {
-                        Log.e("DownloadReceiver", "Update APK checksum mismatch, not installing");
+                        AppLog.e("DownloadReceiver", "Update APK checksum mismatch, not installing");
                         //noinspection ResultOfMethodCallIgnored
                         file.delete();
                         return;
@@ -81,7 +80,7 @@ public class DownloadReceiver extends BroadcastReceiver {
             }
 
         } catch (Exception e) {
-            Log.e("DownloadReceiver", "Install failed", e);
+            AppLog.e("DownloadReceiver", "Install failed", e);
         }
     }
 

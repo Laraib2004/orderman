@@ -78,6 +78,8 @@ public class RestaurantSettingsActivity extends BaseActivity {
                 .setVisibility(id == R.id.radio_receipts_epson ? View.VISIBLE : View.GONE));
         cardMode.setOnCheckedChangeListener((group, id) -> showCardMode(id == R.id.radio_card_stripe));
         findViewById(R.id.button_test_printer).setOnClickListener(v -> testPrinter());
+        findViewById(R.id.button_pos_link).setOnClickListener(v -> PosLink.show(this, restaurantId, backendUrl,
+                cardMode.getCheckedRadioButtonId() == R.id.radio_card_own_terminal));
 
         save.setEnabled(false);
         restaurantRef.get()

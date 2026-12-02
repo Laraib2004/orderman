@@ -176,7 +176,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                 mainHandler.post(() -> callback.onSuccess(secret));
 
             } catch (Exception e) {
-                Log.e("CustomConnection", "Error fetching token", e);
+                AppLog.e("CustomConnection", "Error fetching token", e);
                 mainHandler.post(() -> callback.onFailure(
                         new ConnectionTokenException("Failed to fetch connection token", e)));
             }
@@ -366,7 +366,7 @@ public class CustomConnectionTokenProvider implements ConnectionTokenProvider {
                 }
 
             } catch (Exception e) {
-                Log.e("CustomConnection", "Void Receipt Failed", e);
+                AppLog.e("CustomConnection", "Void Receipt Failed", e);
                 mainHandler.post(() -> callback.onFailure(e));
             }
         });

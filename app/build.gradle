@@ -1,6 +1,8 @@
 plugins {
     id 'com.android.application'
     id 'com.google.gms.google-services' // Add this line
+    // Errors and crashes from the phones: see AppLog
+    id 'com.google.firebase.crashlytics'
 }
 
 android {
@@ -99,6 +101,9 @@ dependencies {
 
     // Firebase Firestore
     implementation("com.google.firebase:firebase-firestore")
+
+    // Firebase Crashlytics (errors and crashes from the phones, see AppLog)
+    implementation("com.google.firebase:firebase-crashlytics")
     implementation 'androidx.activity:activity:1.8.0'
 
     implementation 'androidx.cardview:cardview:1.0.0'

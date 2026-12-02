@@ -136,19 +136,20 @@ public class LoginActivity extends AppCompatActivity {
                             String restaurantId = document.getString("restaurantId"); // Fetch restaurantId
 
                             if (role != null && restaurantId != null) {
+                                AppLog.setUser(userId, restaurantId, role);
                                 redirectBasedOnRole(role, restaurantId); // Pass restaurantId
                             } else {
                                 Toast.makeText(LoginActivity.this, R.string.login_no_restaurant, Toast.LENGTH_LONG).show();
-                                Log.e(TAG, "User role (" + role + ") or restaurantId (" + restaurantId + ") is null for UID: " + userId);
+                                AppLog.e(TAG, "User role (" + role + ") or restaurantId (" + restaurantId + ") is null for UID: " + userId);
                                 mAuth.signOut();
                             }
                         } else {
                             Toast.makeText(LoginActivity.this, R.string.login_no_restaurant, Toast.LENGTH_LONG).show();
-                            Log.e(TAG, "User document does not exist in Firestore for UID: " + userId);
+                            AppLog.e(TAG, "User document does not exist in Firestore for UID: " + userId);
                             mAuth.signOut();
                         }
                     } else {
-                        Log.e(TAG, "Error getting user document: ", task.getException());
+                        AppLog.e(TAG, "Error getting user document: ", task.getException());
                         Toast.makeText(LoginActivity.this, R.string.login_load_failed, Toast.LENGTH_SHORT).show();
                         mAuth.signOut();
                     }

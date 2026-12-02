@@ -68,7 +68,7 @@ public class AddEditTableActivity extends BaseActivity {
             Log.d(TAG, "Tables collection ref: " + tablesRef.getPath());
         } else {
             Toast.makeText(this, R.string.sign_in_again, Toast.LENGTH_SHORT).show();
-            Log.e(TAG, "Restaurant ID missing from Intent.");
+            AppLog.e(TAG, "Restaurant ID missing from Intent.");
             finish();
             return;
         }
@@ -177,7 +177,7 @@ public class AddEditTableActivity extends BaseActivity {
                     })
                     .addOnFailureListener(e -> {
                         Toast.makeText(AddEditTableActivity.this, getString(R.string.table_save_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
-                        Log.e(TAG, "Error updating table " + tableId + ": " + e.getMessage(), e);
+                        AppLog.e(TAG, "Error updating table " + tableId + ": " + e.getMessage(), e);
                     });
         } else {
             Log.d(TAG, "Attempting to add new table.");
@@ -192,7 +192,7 @@ public class AddEditTableActivity extends BaseActivity {
                     })
                     .addOnFailureListener(e -> {
                         Toast.makeText(AddEditTableActivity.this, getString(R.string.table_save_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
-                        Log.e(TAG, "Error adding new table: " + e.getMessage(), e);
+                        AppLog.e(TAG, "Error adding new table: " + e.getMessage(), e);
                     });
         }
     }

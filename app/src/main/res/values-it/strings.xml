@@ -349,7 +349,7 @@
     <string name="reader_location_needed">I pagamenti con carta richiedono il permesso di posizione.</string>
     <string name="reader_none_found">Nessun lettore di carte trovato. Riprova.</string>
     <string name="reader_not_ready">I pagamenti con carta non sono pronti: %1$s</string>
-    <string name="reader_search_failed">Impossibile trovare il lettore di carte.</string>
+    <string name="reader_search_failed">Il lettore di carte non si è avviato (%1$s): %2$s</string>
     <string name="reader_stop_failed">Impossibile interrompere la ricerca del lettore di carte.</string>
     <string name="reader_disconnect_failed">Impossibile scollegare il lettore di carte.</string>
     <string name="ticket_ordered_at">Ordinato alle %1$s</string>
@@ -386,6 +386,20 @@
     <string name="staff_email_invalid">Inserisci un\'email valida</string>
     <string name="staff_password_short">Almeno 8 caratteri</string>
     <string name="version_label">Versione %1$s (build %2$d)</string>
+    <string name="pos_link_button">Collegamento POS (Agenzia delle Entrate)</string>
+    <string name="pos_link_title">Collegare i pagamenti con carta agli scontrini</string>
+    <string name="pos_link_intro">Per legge ogni dispositivo che accetta pagamenti con carta va collegato ai tuoi scontrini nel portale dell\'Agenzia delle Entrate: Fatture e Corrispettivi → Gestione collegamenti. Usa questi dati:</string>
+    <string name="pos_link_acquirer">Acquirer: %1$s\n(se non è nell\'elenco: Estero, codice fiscale %2$s)</string>
+    <string name="pos_link_account">Numero di convenzionamento: %1$s</string>
+    <string name="pos_link_phones">Telefoni Tap to Pay (numero di serie):</string>
+    <string name="pos_link_phone_line">• %1$s\n   ultimo uso %2$s</string>
+    <string name="pos_link_this_phone">(questo telefono)</string>
+    <string name="pos_link_no_phones">Negli ultimi 90 giorni nessun telefono ha accettato pagamenti con carta.</string>
+    <string name="pos_link_new_phone">Un telefono nuovo o ripristinato, o una nuova installazione di Ordrino, riceve un nuovo numero: collega anche quello, tra il 6 e l\'ultimo giorno lavorativo del secondo mese dopo il primo pagamento con carta.</string>
+    <string name="pos_link_own_terminal">Il tuo terminale POS (es. Nexi, SumUp): chiedi al tuo fornitore acquirer, numero di convenzionamento e ID terminale, e collegalo allo stesso modo.</string>
+    <string name="pos_link_copy">Copia</string>
+    <string name="pos_link_copied">Copiato.</string>
+    <string name="pos_link_failed">Impossibile caricare i dati: %1$s</string>
     <string-array name="table_statuses_labels">
         <item>Libero</item>
         <item>Occupato</item>

@@ -56,7 +56,7 @@ public class HistoryReceiptActivity extends BaseActivity {
             receiptsRef = db.collection("restaurants").document(restaurantId)
                     .collection("tables").document(tableId).collection("historyReceiptToday");
         } else {
-            Log.e(TAG, "Restaurant ID or Table ID missing from intent.");
+            AppLog.e(TAG, "Restaurant ID or Table ID missing from intent.");
             Toast.makeText(this, R.string.open_table_again, Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -107,7 +107,7 @@ public class HistoryReceiptActivity extends BaseActivity {
                         Toast.makeText(this, R.string.receipts_cleared, Toast.LENGTH_SHORT).show();
                     })
                     .addOnFailureListener(e -> {
-                        Log.e(TAG, "Error performing batch delete.", e);
+                        AppLog.e(TAG, "Error performing batch delete.", e);
                         Toast.makeText(this, R.string.receipts_clear_failed, Toast.LENGTH_SHORT).show();
                     });
         });

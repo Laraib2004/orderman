@@ -133,12 +133,12 @@ public class ArchivedOrdersActivity extends BaseActivity {
                                 Toast.makeText(this, R.string.archive_cleared, Toast.LENGTH_SHORT).show();
                             })
                             .addOnFailureListener(e -> {
-                                Log.e(TAG, "Error performing batch delete.", e);
+                                AppLog.e(TAG, "Error performing batch delete.", e);
                                 Toast.makeText(this, R.string.archive_clear_failed, Toast.LENGTH_SHORT).show();
                             });
                 })
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error getting documents for deletion.", e);
+                    AppLog.e(TAG, "Error getting documents for deletion.", e);
                     Toast.makeText(this, R.string.archive_load_failed, Toast.LENGTH_SHORT).show();
                 });
     }

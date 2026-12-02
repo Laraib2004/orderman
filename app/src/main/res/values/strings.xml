@@ -423,7 +423,7 @@ Password: %2$s</string>
     <string name="reader_location_needed">Card payments need the location permission.</string>
     <string name="reader_none_found">No card reader found. Please try again.</string>
     <string name="reader_not_ready">Card payments are not ready: %1$s</string>
-    <string name="reader_search_failed">Could not find the card reader.</string>
+    <string name="reader_search_failed">The card reader could not start (%1$s): %2$s</string>
     <string name="reader_stop_failed">Could not stop the search for the card reader.</string>
     <string name="reader_disconnect_failed">Could not disconnect the card reader.</string>
     <string name="ticket_ordered_at">Ordered at %1$s</string>
@@ -460,4 +460,18 @@ Password: %2$s</string>
     <string name="staff_email_invalid">Please type a valid email</string>
     <string name="staff_password_short">At least 8 characters</string>
     <string name="version_label">Version %1$s (build %2$d)</string>
+    <string name="pos_link_button">POS link (Agenzia delle Entrate)</string>
+    <string name="pos_link_title">Link card payments to receipts</string>
+    <string name="pos_link_intro">By law, every device that takes card payments must be linked to your receipts in the Agenzia delle Entrate portal: Fatture e Corrispettivi → Gestione collegamenti. Use these details:</string>
+    <string name="pos_link_acquirer">Acquirer: %1$s\n(if it is not in the list: Estero, tax code %2$s)</string>
+    <string name="pos_link_account">Numero di convenzionamento: %1$s</string>
+    <string name="pos_link_phones">Tap to Pay phones (serial number):</string>
+    <string name="pos_link_phone_line">• %1$s\n   last used %2$s</string>
+    <string name="pos_link_this_phone">(this phone)</string>
+    <string name="pos_link_no_phones">No phone has taken a card payment in the last 90 days.</string>
+    <string name="pos_link_new_phone">A new phone, a reset phone or reinstalling Ordrino gives a new number: link it too, between the 6th and the last working day of the second month after its first card payment.</string>
+    <string name="pos_link_own_terminal">Your own card terminal (e.g. Nexi, SumUp): ask your provider for the acquirer, the numero di convenzionamento and the terminal ID, and link it in the same way.</string>
+    <string name="pos_link_copy">Copy</string>
+    <string name="pos_link_copied">Copied.</string>
+    <string name="pos_link_failed">Could not load the details: %1$s</string>
 </resources>

@@ -63,7 +63,7 @@ public class AppUpdater {
 
                 })
                 .addOnFailureListener(e ->
-                        Log.e("AppUpdater",
+                        AppLog.e("AppUpdater",
                                 "Update check failed", e));
     }
 
@@ -81,7 +81,7 @@ public class AppUpdater {
                     .show();
 
         } catch (Exception e) {
-            Log.e("AppUpdater",
+            AppLog.e("AppUpdater",
                     "Dialog failed (activity probably destroyed)", e);
         }
     }
@@ -112,7 +112,7 @@ public class AppUpdater {
                     (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
 
             if (manager == null) {
-                Log.e("AppUpdater", "DownloadManager is null");
+                AppLog.e("AppUpdater", "DownloadManager is null");
                 return;
             }
 
@@ -128,7 +128,7 @@ public class AppUpdater {
 
 
         } catch (Exception e) {
-            Log.e("AppUpdater", "Download failed", e);
+            AppLog.e("AppUpdater", "Download failed", e);
         }
     }
 }

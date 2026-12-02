@@ -505,7 +505,7 @@ public class OrderTakingActivity extends BaseActivity
         Task<Void> sent = batch.commit();
         sent.addOnFailureListener(e -> {
             // Only a refusal (e.g. no permission) ends up here, never missing internet
-            Log.e(TAG, "Order refused", e);
+            AppLog.e(TAG, "Order refused", e);
             Toast.makeText(this, getString(R.string.order_refused, e.getMessage()), Toast.LENGTH_LONG).show();
         });
 

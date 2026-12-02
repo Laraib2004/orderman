@@ -88,7 +88,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
                 receiptUuid = uri.getLastPathSegment();
                 Log.d(TAG, "Extracted UUID: " + receiptUuid);
             } catch (Exception e) {
-                Log.e(TAG, "Failed to parse UUID", e);
+                AppLog.e(TAG, "Failed to parse UUID", e);
                 Toast.makeText(this, R.string.receipt_missing, Toast.LENGTH_LONG).show();
                 return;
             }
@@ -161,7 +161,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
                 })
                 .addOnFailureListener(e -> {
                     // Offline etc.: still allow a storno, the backend is the source of truth
-                    Log.e(TAG, "Error checking receipt status", e);
+                    AppLog.e(TAG, "Error checking receipt status", e);
                     updateStornoButtonState(false);
                 });
     }
@@ -237,7 +237,7 @@ public class InvoiceQRCodeActivity extends BaseActivity {
                         currentReceiptDocRef.update(updates)
                                 .addOnSuccessListener(aVoid -> Log.d(TAG, "Firestore updated with void info"))
                                 .addOnFailureListener(e -> {
-                                    Log.e(TAG, "Failed to update local DB status", e);
+                                    AppLog.e(TAG, "Failed to update local DB status", e);
                                     Toast.makeText(InvoiceQRCodeActivity.this, R.string.storno_saved_failed, Toast.LENGTH_SHORT).show();
                                 });
 

@@ -2,7 +2,6 @@ package com.ordrino.orderman;
 
 import android.content.Context;
 import android.util.AttributeSet;
-import android.util.Log;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -27,7 +26,7 @@ public class WrapContentLinearLayoutManager extends LinearLayoutManager {
         try {
             super.onLayoutChildren(recycler, state);
         } catch (IndexOutOfBoundsException e) {
-            Log.e("WrapContentLinearLayout", "Inconsistency detected! Catching crash to prevent app failure.");
+            AppLog.e("WrapContentLinearLayout", "Inconsistency detected! Catching crash to prevent app failure.");
         }
     }
 }

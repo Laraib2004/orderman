@@ -91,7 +91,7 @@ public class PaymentActivity extends BaseActivity {
         }
         else {
             Toast.makeText(this, R.string.order_info_missing, Toast.LENGTH_LONG).show();
-            Log.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
+            AppLog.e(TAG, "Required Intent extras missing for OrderSummaryActivity.");
             finish();
             return;
         }
@@ -116,7 +116,7 @@ public class PaymentActivity extends BaseActivity {
 
                     @Override
                     public void onFailure(Exception e) {
-                        Log.e(TAG, "Failed to create PaymentIntent via backend", e);
+                        AppLog.e(TAG, "Failed to create PaymentIntent via backend", e);
                         cancelWith(getString(R.string.card_prepare_failed, e.getMessage()));
                     }
                 });
@@ -139,7 +139,7 @@ public class PaymentActivity extends BaseActivity {
 
                             @Override
                             public void onFailure(@NotNull TerminalException exception) {
-                                Log.e(TAG, "Failed to confirm PaymentIntent: " + exception.getErrorMessage());
+                                AppLog.e(TAG, "Failed to confirm PaymentIntent: " + exception.getErrorMessage(), exception);
                                 cancelWith(getString(R.string.card_payment_failed, exception.getErrorMessage()));
                             }
                         });
@@ -147,7 +147,7 @@ public class PaymentActivity extends BaseActivity {
 
                     @Override
                     public void onFailure(@NotNull TerminalException exception) {
-                        Log.e(TAG, "Failed to collect payment method: " + exception.getErrorMessage());
+                        AppLog.e(TAG, "Failed to collect payment method: " + exception.getErrorMessage(), exception);
                         cancelWith(getString(R.string.card_cancelled_or_failed));
                     }
                 }, new CollectConfiguration.Builder().build());
@@ -155,7 +155,7 @@ public class PaymentActivity extends BaseActivity {
 
             @Override
             public void onFailure(@NotNull TerminalException exception) {
-                Log.e(TAG, "Failed to retrieve PaymentIntent: " + exception.getErrorMessage());
+                AppLog.e(TAG, "Failed to retrieve PaymentIntent: " + exception.getErrorMessage(), exception);
                 cancelWith(getString(R.string.card_start_failed));
             }
         });
@@ -177,7 +177,7 @@ public class PaymentActivity extends BaseActivity {
 
                     @Override
                     public void onFailure(Exception e) {
-                        Log.e(TAG, "Capture failed (attempt " + (attempt + 1) + ")", e);
+                        AppLog.e(TAG, "Capture failed (attempt " + (attempt + 1) + ")", e);
                         if (attempt < 2) {
                             // Bad Wi-Fi: ask again by itself a few seconds later
                             new Handler(Looper.getMainLooper())
@@ -239,7 +239,7 @@ public class PaymentActivity extends BaseActivity {
 
                 @Override
                 public void onFailure(@NotNull TerminalException e) {
-                    Log.e(TAG, "Failed to cancel collectCancelable", e);
+                    AppLog.e(TAG, "Failed to cancel collectCancelable", e);
                 }
             });
         }
@@ -248,7 +248,7 @@ public class PaymentActivity extends BaseActivity {
     // Keep the addReceiptToHistory method here as it's a direct consequence of a successful payment.
     private void addReceiptToHistory(String url, String tableId, String restaurantId) {
         if (tableId == null || tableId.isEmpty()) {
-            Log.e(TAG, "Table ID is missing, cannot add receipt to history.");
+            AppLog.e(TAG, "Table ID is missing, cannot add receipt to history.");
             return;
         }
 
@@ -269,7 +269,7 @@ public class PaymentActivity extends BaseActivity {
                     Log.d(TAG, "Receipt URL added to history for table " + tableId + " with ID: " + documentReference.getId());
                 })
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error adding receipt to history for table " + tableId, e);
+                    AppLog.e(TAG, "Error adding receipt to history for table " + tableId, e);
                 });
     }
 }
