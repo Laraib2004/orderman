@@ -234,12 +234,13 @@ public class OrderSummaryActivity extends BaseActivity {
         });
 
         buttonCardPayment.setOnClickListener(v -> {
-            // Tap to Pay needs the internet; the restaurant's own terminal works on its own
+            // Tap to Pay and SumUp need the internet; the restaurant's own terminal works on its own
             if (!paymentSettings.usesOwnCardTerminal() && !hasInternet()) {
                 showOfflineMessage(getString(R.string.offline_card));
                 return;
             }
-            if (paymentSettings.usesOwnCardTerminal()) {
+            // A separate terminal reads the card: this phone's NFC doesn't matter
+            if (paymentSettings.usesOwnCardTerminal() || paymentSettings.usesSumup()) {
                 if (orderSummaryAdapter.getItemsToPay().isEmpty()) {
                     Toast.makeText(this, getString(R.string.bill_choose_first), Toast.LENGTH_LONG).show();
                     return;
