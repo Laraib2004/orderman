@@ -39,7 +39,12 @@ The app is multi-tenant: every user belongs to a `restaurantId`, and all data, S
 - Stripe Terminal **Tap to Pay** on NFC-capable Android devices
 - Bluetooth/internet reader discovery as an alternative
 - Manual capture flow: create intent → collect → capture
+- **SumUp Solo**: the amount goes to the terminal by itself and the bill closes when SumUp confirms
+  ("Connect with SumUp" or an API key, then pair the terminal in Restaurant details)
+- **Own card terminal** (Nexi, bank, Flatpay...): the waiter types the amount and taps "approved"
+- NFC on the phone is only needed for Tap to Pay
 - Cash payments
+- Bills paid on the restaurant's own register (e.g. DISH): Ordrino only takes the items off the bill
 - Tipping dialog before capture
 - Split-friendly: pay part of a table's order
 
@@ -56,8 +61,9 @@ The app is multi-tenant: every user belongs to a `restaurantId`, and all data, S
 - Table management (number, capacity, section)
 
 **Ops**
-- In-app auto-updater: checks Firestore for a newer `version_code` and installs the APK
-- GitHub Actions builds and signs the release APK on every push to `main`
+- In-app updater: small releases install silently at a quiet moment (Android 12+), big ones ask
+- GitHub Actions builds, signs and publishes every push to `main` and offers it to all phones
+- Crashlytics for errors and crashes
 
 ---
 
@@ -115,7 +121,8 @@ Ordrino/
 | Receipts | `InvoiceQRCodeActivity`, `HistoryReceiptActivity`, `ArchivedOrdersActivity`, `ReceiptAdapter` |
 | Admin | `MenuManagementActivity`, `AddEditMenuItemActivity`, `MenuManagementItemAdapter`, `TableManagementActivity`, `AddEditTableActivity`, `TableAdapter` |
 | Models | `Order`, `OrderItem`, `MenuItem`, `Table`, `Receipt` |
-| Updates | `AppUpdater`, `DownloadReceiver` |
+| Updates | `AppUpdater`, `DownloadReceiver`, `UpdateInstaller`, `InstallResultReceiver` |
+| SumUp | `SumupPayment` (payment dialog), `RestaurantSettingsActivity` (connect, pair) |
 | Utils | `WrapContentLinearLayoutManager` |
 
 > `CustomConnectionTokenProvider` is the single gateway to the backend — it owns `/connection_token`, `/create_payment_intent`, `/capture_payment_intent`, `/cash_payment`, `/void_receipt` and `/create-update-product`.
@@ -193,7 +200,7 @@ restaurants/{restaurantId}
     tableId, tableNr, orderedItems[], status, timestamp, totalPrice
 
 config/app_update
-  version_code, apk_url
+  version_code, apk_url, apk_sha256, silent     (written by CI, see "In-app update")
 ```
 
 Status vocabularies: items `Sent → Preparing → Ready → Served`; tables `Available` / `Occupied`.
@@ -214,15 +221,8 @@ Express server, all routes tenant-scoped by `restaurant_id` in the body.
 | POST | `/void_receipt` | Void a fiscal receipt, return new receipt URL |
 | GET | `/public/receipt/:uuid` | Public receipt page behind the QR code |
 
-Required environment variables:
-
-```
-PORT                        # default 3000
-FIREBASE_SERVICE_ACCOUNT    # full service-account JSON, as a string
-ENCRYPTION_KEY              # 32-byte hex key for stripe_secret_key decryption
-ACUBE_API_URL               # default https://api-sandbox.acubeapi.com
-NODE_ENV                    # 'production' switches A-Cube login to the live host
-```
+SumUp (`/sumup/...`), Stripe Connect (`/connect/...`) and staff routes are listed, with every
+environment variable, in the backend's README (github.com/Laraib2004/ordrino-backend).
 
 Run locally:
 
@@ -276,18 +276,32 @@ Required repository secrets:
 | `KEYSTORE_PASSWORD` | keystore password |
 | `KEY_PASSWORD` | key password |
 
-To ship an update, bump `versionCode`/`versionName` in `app/build.gradle`, let CI build and sign, upload the APK somewhere public, then update `config/app_update` in Firestore.
+Shipping an update is just a push to `main`: CI uses the run number as `versionCode`, publishes the signed APK as GitHub Release `v<run>` and writes `config/app_update` (needs the `FIREBASE_SERVICE_ACCOUNT` secret). Every release installs silently unless the commit message contains `[ask]`; `[skip ci]` pushes without a release.
+
+A signed release can also be built locally with the same key (kept outside the repo):
+`ANDROID_KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` and `VERSION_CODE` as environment variables, then `./gradlew assembleRelease`.
 
 ---
 
 ## In-app auto-update
 
-`AppUpdater` runs on each dashboard's `onCreate`:
+`AppUpdater` runs when the home screen opens:
 
-1. Reads `config/app_update` → `version_code`, `apk_url`.
-2. If `version_code > BuildConfig.VERSION_CODE`, shows a non-cancellable "New Update Available" dialog.
-3. `DownloadManager` fetches the APK into the app's external files dir.
-4. `DownloadReceiver` catches `DOWNLOAD_COMPLETE` and launches the installer through `FileProvider` (`${applicationId}.provider`).
+1. Reads `config/app_update` → `version_code`, `apk_url`, `apk_sha256`, `silent`.
+2. If `version_code > BuildConfig.VERSION_CODE`:
+   - **silent** (and Android 12+, and Ordrino installed the current version itself): downloads in
+     the background;
+   - otherwise shows the "Update available" dialog and downloads on "Update".
+3. `DownloadReceiver` checks the SHA-256 and hands the APK to `UpdateInstaller`, which copies it
+   into an Android `PackageInstaller` session.
+4. Asked updates are installed at once (Android shows its "Update?" prompt). Silent ones wait
+   until the screen turns off while the app is on the home, sign-in or kitchen screen, never
+   during an order or a payment. Staff reopen the app afterwards and stay signed in.
+
+The first update after installing from a browser always asks once; from then on Ordrino is its
+own installer. Google Play Protect may still show "App scan recommended" for a new APK: "Scan
+app" installs it after the check. Debug builds have `DebugUpdateReceiver` to test the installer
+through adb.
 
 ---
 
@@ -300,6 +314,10 @@ To ship an update, bump `versionCode`/`versionName` in `app/build.gradle`, let C
 **Reader discovery finds nothing** — check that location permission is granted at runtime (Terminal needs it even for Tap to Pay), the device has NFC on, and you're on a physical device.
 
 **Update dialog never appears** — `version_code` in Firestore is a number, and must be strictly greater than the installed `versionCode`; `apk_url` must be directly downloadable.
+
+**"Package conflicts" when updating** — the installed app was built with another key (e.g. a debug build from Android Studio). Uninstall it once, then install the release from GitHub.
+
+**Card payment says "no NFC"** — only Tap to Pay needs NFC; check that the restaurant's card mode (Restaurant details) is right.
 
 **First backend call is slow** — the Render free tier cold-starts; `/connection_token` can take several seconds after idle.
 
