@@ -83,6 +83,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         receipts.setOnCheckedChangeListener((group, id) -> findViewById(R.id.group_epson)
                 .setVisibility(id == R.id.radio_receipts_epson ? View.VISIBLE : View.GONE));
         cardMode.setOnCheckedChangeListener((group, id) -> showCardMode(id));
+        findViewById(R.id.button_sumup_connect).setOnClickListener(v -> connectSumup());
         findViewById(R.id.button_sumup_key).setOnClickListener(v -> askSumupKey());
         findViewById(R.id.button_sumup_pair).setOnClickListener(v -> askPairingCode());
         findViewById(R.id.button_test_printer).setOnClickListener(v -> testPrinter());
@@ -103,8 +104,9 @@ public class RestaurantSettingsActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Coming back from the Stripe page: show the new state
+        // Coming back from the Stripe or SumUp page: show the new state
         if (backendUrl != null && cardMode.getCheckedRadioButtonId() == R.id.radio_card_stripe) loadCardPaymentStatus();
+        if (backendUrl != null && cardMode.getCheckedRadioButtonId() == R.id.radio_card_sumup) loadSumupStatus();
     }
 
     private void addDepartmentFields() {
@@ -159,8 +161,14 @@ public class RestaurantSettingsActivity extends BaseActivity {
                     public void onSuccess(JSONObject response) {
                         boolean configured = response.optBoolean("configured");
                         pair.setEnabled(configured);
+                        // The SumUp login is the normal way; the API key stays for testing
+                        Button connect = findViewById(R.id.button_sumup_connect);
+                        connect.setVisibility(response.optBoolean("oauth_available") ? View.VISIBLE : View.GONE);
+                        connect.setText(configured && "oauth".equals(response.optString("connected_by"))
+                                ? R.string.sumup_reconnect : R.string.sumup_connect);
                         if (!configured) {
-                            status.setText(R.string.sumup_status_not_set_up);
+                            status.setText(response.optBoolean("oauth_available")
+                                    ? R.string.sumup_status_not_set_up : R.string.sumup_status_not_set_up_key);
                         } else if (!response.optBoolean("paired")) {
                             status.setText(getString(R.string.sumup_status_account, response.optString("merchant_code")));
                         } else if (response.isNull("online")) {
@@ -174,6 +182,32 @@ public class RestaurantSettingsActivity extends BaseActivity {
                     public void onFailure(Exception e) {
                         sumupStatusLoaded = false;
                         status.setText(getString(R.string.sumup_status_failed, e.getMessage()));
+                    }
+                });
+    }
+
+    // Opens SumUp's own login page in the browser; Ordrino never sees the SumUp password
+    private void connectSumup() {
+        Button connect = findViewById(R.id.button_sumup_connect);
+        connect.setEnabled(false);
+        new CustomConnectionTokenProvider(restaurantId, backendUrl).request("POST", "/sumup/oauth/start", new JSONObject(),
+                new CustomConnectionTokenProvider.JsonCallback() {
+                    @Override
+                    public void onSuccess(JSONObject response) {
+                        connect.setEnabled(true);
+                        sumupStatusLoaded = false;
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(response.optString("url"))));
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        connect.setEnabled(true);
+                        if (isFinishing()) return;
+                        new MaterialAlertDialogBuilder(RestaurantSettingsActivity.this)
+                                .setTitle(R.string.sumup_title)
+                                .setMessage(e.getMessage())
+                                .setPositiveButton(R.string.ok, null)
+                                .show();
                     }
                 });
     }
