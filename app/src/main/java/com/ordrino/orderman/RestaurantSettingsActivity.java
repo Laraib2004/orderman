@@ -82,7 +82,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         cardMode.setOnCheckedChangeListener((group, id) -> showCardMode(id == R.id.radio_card_stripe));
         findViewById(R.id.button_test_printer).setOnClickListener(v -> testPrinter());
         findViewById(R.id.button_pos_link).setOnClickListener(v -> PosLink.show(this, restaurantId, backendUrl,
-                cardMode.getCheckedRadioButtonId() == R.id.radio_card_own_terminal));
+                cardMode.getCheckedRadioButtonId() == R.id.radio_card_own_terminal, receiptDevice()));
 
         save.setEnabled(false);
         restaurantRef.get()
@@ -139,6 +139,14 @@ public class RestaurantSettingsActivity extends BaseActivity {
     }
 
     // Asks the printer for its state, without printing anything
+    /** Where this restaurant's receipts are stored, for the POS link: the device the cards are linked to. */
+    private int receiptDevice() {
+        int id = receipts.getCheckedRadioButtonId();
+        if (id == R.id.radio_receipts_epson) return R.string.pos_link_device_epson;
+        if (id == R.id.radio_receipts_register) return R.string.pos_link_device_register;
+        return R.string.pos_link_device_acube;
+    }
+
     private void testPrinter() {
         String ip = text(printerIp);
         Button test = findViewById(R.id.button_test_printer);

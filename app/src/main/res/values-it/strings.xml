@@ -410,6 +410,10 @@
     <string name="pos_link_no_phones">Negli ultimi 90 giorni nessun telefono ha accettato pagamenti con carta.</string>
     <string name="pos_link_new_phone">Un telefono nuovo o ripristinato, o una nuova installazione di Ordrino, riceve un nuovo numero: collega anche quello, tra il 6 e l\'ultimo giorno lavorativo del secondo mese dopo il primo pagamento con carta.</string>
     <string name="pos_link_own_terminal">Il tuo terminale POS (es. Nexi, SumUp): chiedi al tuo fornitore acquirer, numero di convenzionamento e ID terminale, e collegalo allo stesso modo.</string>
+    <string name="pos_link_device_epson">I tuoi scontrini vengono memorizzati sulla tua stampante fiscale Epson: ti serve anche la sua matricola, che trovi sull\'etichetta della stampante.</string>
+    <string name="pos_link_device_register">I tuoi scontrini vengono emessi dal tuo registratore di cassa: ti serve anche la sua matricola. Se non la trovi, chiedila al tuo fornitore.</string>
+    <string name="pos_link_device_acube">I tuoi scontrini vengono emessi tramite A-Cube: trovi i dati del tuo dispositivo nel tuo account A-Cube, oppure chiedili ad A-Cube.</string>
+    <string name="pos_link_check">Ordrino raccoglie solo questi dati. Verificali con il tuo commercialista prima del collegamento e segui le istruzioni del portale.</string>
     <string name="pos_link_copy">Copia</string>
     <string name="pos_link_copied">Copiato.</string>
     <string name="pos_link_failed">Impossibile caricare i dati: %1$s</string>

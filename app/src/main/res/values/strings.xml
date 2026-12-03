@@ -484,6 +484,10 @@ Password: %2$s</string>
     <string name="pos_link_no_phones">No phone has taken a card payment in the last 90 days.</string>
     <string name="pos_link_new_phone">A new phone, a reset phone or reinstalling Ordrino gives a new number: link it too, between the 6th and the last working day of the second month after its first card payment.</string>
     <string name="pos_link_own_terminal">Your own card terminal (e.g. Nexi, SumUp): ask your provider for the acquirer, the numero di convenzionamento and the terminal ID, and link it in the same way.</string>
+    <string name="pos_link_device_epson">Your receipts are stored on your Epson fiscal printer: you also need its serial number (matricola), on the label of the printer.</string>
+    <string name="pos_link_device_register">Your receipts are issued by your own register: you also need its serial number (matricola). Ask your register provider if you can\'t find it.</string>
+    <string name="pos_link_device_acube">Your receipts are issued through A-Cube: you find the details of your receipt device in your A-Cube account, or ask A-Cube.</string>
+    <string name="pos_link_check">Ordrino only collects these details. Check them with your accountant before you link, and follow the instructions in the portal.</string>
     <string name="pos_link_copy">Copy</string>
     <string name="pos_link_copied">Copied.</string>
     <string name="pos_link_failed">Could not load the details: %1$s</string>

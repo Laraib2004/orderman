@@ -34,12 +34,13 @@ public final class PosLink {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(THIS_PHONE, serialNumber).apply();
     }
 
-    static void show(Activity activity, String restaurantId, String backendUrl, boolean ownTerminal) {
+    /** receiptDevice: text naming where the receipts are stored (Epson printer, own register, A-Cube). */
+    static void show(Activity activity, String restaurantId, String backendUrl, boolean ownTerminal, int receiptDevice) {
         new CustomConnectionTokenProvider(restaurantId, backendUrl).request("GET", "/connect/pos_link", null,
                 new CustomConnectionTokenProvider.JsonCallback() {
                     @Override
                     public void onSuccess(JSONObject response) {
-                        if (!activity.isFinishing()) showText(activity, text(activity, response, ownTerminal));
+                        if (!activity.isFinishing()) showText(activity, text(activity, response, ownTerminal, receiptDevice));
                     }
 
                     @Override
@@ -52,8 +53,9 @@ public final class PosLink {
                 });
     }
 
-    private static String text(Activity activity, JSONObject response, boolean ownTerminal) {
+    private static String text(Activity activity, JSONObject response, boolean ownTerminal, int receiptDevice) {
         StringBuilder text = new StringBuilder(activity.getString(R.string.pos_link_intro)).append("\n\n");
+        text.append(activity.getString(receiptDevice)).append("\n\n");
         if (response.optBoolean("stripe")) {
             text.append(activity.getString(R.string.pos_link_acquirer,
                     response.optString("acquirer"), response.optString("acquirer_tax_code"))).append("\n\n");
@@ -79,8 +81,10 @@ public final class PosLink {
         }
         // Restaurants may use their own terminal (Nexi, SumUp...) as well as, or instead of, Tap to Pay
         if (ownTerminal || !response.optBoolean("stripe")) {
-            text.append(activity.getString(R.string.pos_link_own_terminal));
+            text.append(activity.getString(R.string.pos_link_own_terminal)).append("\n\n");
         }
+        // The portal's fields and deadlines can change: Ordrino only collects the details
+        text.append(activity.getString(R.string.pos_link_check));
         return text.toString().trim();
     }
 

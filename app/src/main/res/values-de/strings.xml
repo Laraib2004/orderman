@@ -410,6 +410,10 @@
     <string name="pos_link_no_phones">In den letzten 90 Tagen hat kein Handy eine Kartenzahlung angenommen.</string>
     <string name="pos_link_new_phone">Ein neues oder zurückgesetztes Handy oder eine Neuinstallation von Ordrino bekommt eine neue Nummer: Verknüpfe auch diese, zwischen dem 6. und dem letzten Werktag des zweiten Monats nach der ersten Kartenzahlung.</string>
     <string name="pos_link_own_terminal">Dein eigenes Kartenterminal (z. B. Nexi, SumUp): Frag deinen Anbieter nach Acquirer, numero di convenzionamento und Terminal-ID und verknüpfe es genauso.</string>
+    <string name="pos_link_device_epson">Deine Belege werden auf deinem Epson-Fiskaldrucker gespeichert: Du brauchst auch seine Seriennummer (matricola), sie steht auf dem Etikett des Druckers.</string>
+    <string name="pos_link_device_register">Deine Belege erstellt deine eigene Kasse: Du brauchst auch ihre Seriennummer (matricola). Frag deinen Kassenanbieter, wenn du sie nicht findest.</string>
+    <string name="pos_link_device_acube">Deine Belege werden über A-Cube erstellt: Die Angaben zu deinem Belegsystem findest du in deinem A-Cube-Konto oder bei A-Cube.</string>
+    <string name="pos_link_check">Ordrino sammelt nur diese Angaben. Prüfe sie vor dem Verknüpfen mit deinem Steuerberater und folge den Anweisungen im Portal.</string>
     <string name="pos_link_copy">Kopieren</string>
     <string name="pos_link_copied">Kopiert.</string>
     <string name="pos_link_failed">Die Angaben konnten nicht geladen werden: %1$s</string>
