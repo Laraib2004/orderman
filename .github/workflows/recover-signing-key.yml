@@ -1,0 +1,59 @@
+name: Recover signing key
+
+# One-off, started by hand (Actions > Recover signing key > Run workflow): packs the release
+# keystore and its passwords from the repository secrets and encrypts them for the owner's
+# recovery key. Only the encrypted files are uploaded; they can only be opened with the private
+# half of the key below, which never leaves the owner's computer.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Encrypt keystore and passwords
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Public half only: it can lock, not unlock
+          RECOVERY_PUBLIC_KEY: |
+            -----BEGIN PUBLIC KEY-----
+            MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA66SvYADKNAEUb9x2gAqL
+            AYIY8ImxRzztU9VnA+A+Rd4LPWj2oWS3DvXheN1Elh6Y7firDuBnd4yyP0kMX6qe
+            tIqyZyG6Gy2DFjFaLztgc5Yneftk005oUhB7LqXTEC66ubd/JrJdp8HYxuUfHcqq
+            9muMfZvfIrkYGfaywtDgmvz/MBWgPq4eGoI/2xLgbH3Iv6RyNQbIpkWss43Zj00z
+            mznnVq5f2qU52815C8Y0WeCJTjeW9S5ebwIj3rb7USysWk+GdENQj5hGW1gEVO/u
+            OosaxB8twg13nh1coz3NPdmOuN8upIkazDyDPd1BgX3mK8NotBVBw/8TPu5BRq/S
+            Mf8QMdNfzXsa9ldK8EweRDnunQWYQK0PtMP1e7PrCk1UZ4E1PKRPfXqZeT7RMgaf
+            L65v6TvmCSZNGOY3FUoWOeOIgzh/Ix1OUIbfBPrfCvD8najPYJq8+GIocQSrri0e
+            3zUtgOxfRgiR6vlX3Mb3PgmWEmc+tG9w8yI+i9503KFVXFzhDjSvsTbozWEzXhJC
+            TuDfY5qgPZPaQwnwgg4MDDAgVssF6Y1cleCPuTH5zy34Oj/GIbXqBiT9mVblzrhh
+            pXCG8SgzXMIGzPvOpwMpyqO8Ax3pEwob3fRd4jEW2HOZpr8hpNCuex0WJwri8oPe
+            KXJiypIKnyLtnVA/VTIjX5cCAwEAAQ==
+            -----END PUBLIC KEY-----
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/recover"
+          mkdir -p "$work/bundle" "$work/out"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$work/bundle/release.jks"
+          printf 'KEYSTORE_PASSWORD=%s\nKEY_ALIAS=%s\nKEY_PASSWORD=%s\n'             "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$work/bundle/passwords.txt"
+          tar -C "$work/bundle" -czf "$work/bundle.tgz" .
+          # The bundle is locked with a random key, and that key with the public key
+          openssl rand -hex 32 > "$work/aes.key"
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$work/bundle.tgz" -out "$work/out/bundle.enc" -pass file:"$work/aes.key"
+          printf '%s\n' "$RECOVERY_PUBLIC_KEY" > "$work/public.pem"
+          openssl pkeyutl -encrypt -pubin -inkey "$work/public.pem" -pkeyopt rsa_padding_mode:oaep             -pkeyopt rsa_oaep_md:sha256 -in "$work/aes.key" -out "$work/out/aes.key.enc"
+          rm -rf "$work/bundle" "$work/bundle.tgz" "$work/aes.key"
+          ls -l "$work/out"
+
+      - name: Upload encrypted files
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-key-encrypted
+          path: ${{ runner.temp }}/recover/out
