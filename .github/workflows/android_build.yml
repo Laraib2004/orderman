@@ -122,6 +122,8 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           APK_URL: https://github.com/${{ github.repository }}/releases/download/v${{ github.run_number }}/ordrino-${{ github.run_number }}.apk
           APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+          # Installed by itself at a quiet moment, unless the commit message contains [ask]
+          SILENT: ${{ !contains(github.event.head_commit.message, '[ask]') }}
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
             echo "FIREBASE_SERVICE_ACCOUNT secret not set: published the release but did not notify the phones." >> "$GITHUB_STEP_SUMMARY"

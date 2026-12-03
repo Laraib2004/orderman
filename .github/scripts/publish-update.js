@@ -1,10 +1,11 @@
 // Tells every installed Ordrino app that a new version is available: phones compare
 // config/app_update.version_code with their own and offer to download apk_url.
 //
-// Env: FIREBASE_SERVICE_ACCOUNT (JSON), VERSION_CODE, APK_URL, APK_SHA256
+// Env: FIREBASE_SERVICE_ACCOUNT (JSON), VERSION_CODE, APK_URL, APK_SHA256,
+//      SILENT ("false" when the update should ask the staff, i.e. the commit message has [ask])
 const admin = require('firebase-admin');
 
-const { FIREBASE_SERVICE_ACCOUNT, VERSION_CODE, APK_URL, APK_SHA256 } = process.env;
+const { FIREBASE_SERVICE_ACCOUNT, VERSION_CODE, APK_URL, APK_SHA256, SILENT } = process.env;
 if (!FIREBASE_SERVICE_ACCOUNT || !VERSION_CODE || !APK_URL || !APK_SHA256) {
 	console.error('Missing FIREBASE_SERVICE_ACCOUNT, VERSION_CODE, APK_URL or APK_SHA256');
 	process.exit(1);
@@ -21,6 +22,7 @@ const ref = admin.firestore().doc('config/app_update');
 		console.log(`config/app_update already at ${current.version_code}, not lowering it to ${versionCode}`);
 		return;
 	}
-	await ref.set({ version_code: versionCode, apk_url: APK_URL, apk_sha256: APK_SHA256 }, { merge: true });
-	console.log(`Phones will now be offered version ${versionCode}: ${APK_URL}`);
+	const silent = SILENT !== 'false';
+	await ref.set({ version_code: versionCode, apk_url: APK_URL, apk_sha256: APK_SHA256, silent }, { merge: true });
+	console.log(`Phones will now be offered version ${versionCode} (${silent ? 'silent' : 'ask'}): ${APK_URL}`);
 })().then(() => process.exit(0), e => { console.error(e); process.exit(1); });

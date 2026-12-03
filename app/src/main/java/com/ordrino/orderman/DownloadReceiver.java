@@ -4,9 +4,8 @@ import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
-
-import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -35,50 +34,40 @@ public class DownloadReceiver extends BroadcastReceiver {
 
         if (manager == null) return;
 
+        PendingResult pending = goAsync();
+        new Thread(() -> {
+            try {
+                handleDownload(context, manager, completedId);
+            } finally {
+                pending.finish();
+            }
+        }).start();
+    }
+
+    private static void handleDownload(Context context, DownloadManager manager, long downloadId) {
         DownloadManager.Query query = new DownloadManager.Query();
-        query.setFilterById(completedId);
+        query.setFilterById(downloadId);
+        SharedPreferences prefs = context.getSharedPreferences("update_prefs", Context.MODE_PRIVATE);
 
         try (android.database.Cursor cursor = manager.query(query)) {
+            if (cursor == null || !cursor.moveToFirst()) return;
+            int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            if (status != DownloadManager.STATUS_SUCCESSFUL) return;
 
-            if (cursor != null && cursor.moveToFirst()) {
+            String uriString = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI));
+            File file = new File(Uri.parse(uriString).getPath());
 
-                int statusIndex = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS);
-                int status = cursor.getInt(statusIndex);
-
-                if (status == DownloadManager.STATUS_SUCCESSFUL) {
-
-                    String uriString = cursor.getString(
-                            cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI));
-
-                    Uri fileUri = Uri.parse(uriString);
-
-                    File file = new File(fileUri.getPath());
-
-                    String expectedSha256 = context.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
-                            .getString("apk_sha256", null);
-                    if (expectedSha256 != null && !expectedSha256.isEmpty()
-                            && !expectedSha256.equals(sha256Of(file))) {
-                        AppLog.e("DownloadReceiver", "Update APK checksum mismatch, not installing");
-                        //noinspection ResultOfMethodCallIgnored
-                        file.delete();
-                        return;
-                    }
-
-                    Uri contentUri = FileProvider.getUriForFile(
-                            context,
-                            context.getPackageName() + ".provider",
-                            file);
-
-                    Intent install = new Intent(Intent.ACTION_VIEW);
-                    install.setDataAndType(contentUri,
-                            "application/vnd.android.package-archive");
-                    install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-                    context.startActivity(install);
-                }
+            String expectedSha256 = prefs.getString("apk_sha256", null);
+            if (expectedSha256 != null && !expectedSha256.isEmpty()
+                    && !expectedSha256.equals(sha256Of(file))) {
+                AppLog.e("DownloadReceiver", "Update APK checksum mismatch, not installing");
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+                return;
             }
 
+            UpdateInstaller.stage(context, file, prefs.getInt("download_version", 0),
+                    prefs.getBoolean("download_silent", false));
         } catch (Exception e) {
             AppLog.e("DownloadReceiver", "Install failed", e);
         }

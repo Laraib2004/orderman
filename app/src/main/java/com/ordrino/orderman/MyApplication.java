@@ -20,6 +20,7 @@ public class MyApplication extends Application {
         if (TapToPay.isInTapToPayProcess()) return;
 
         AppLog.init();
+        UpdateInstaller.watch(this);
 
         // Local testing against the Firebase emulators on the development computer
         // (build with -PuseFirebaseEmulator=true; always off in release builds)
