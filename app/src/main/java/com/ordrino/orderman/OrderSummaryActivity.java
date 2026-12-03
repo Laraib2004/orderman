@@ -596,7 +596,9 @@ public class OrderSummaryActivity extends BaseActivity {
                     double grandTotal = Money.round(subTotal + tipAmount);
 
                     // 3. PROCEED TO PAYMENT (Call the payment logic method)
-                    if (isCard && paymentSettings.usesOwnCardTerminal())
+                    if (isCard && paymentSettings.usesSumup())
+                        payWithSumup(itemsToPay, grandTotal, subTotal, tipAmount);
+                    else if (isCard && paymentSettings.usesOwnCardTerminal())
                         confirmOwnTerminalPayment(itemsToPay, grandTotal, subTotal, tipAmount);
                     else if (isCard)
                         proceedToCardPayment(itemsToPay, grandTotal, subTotal, tipAmount);
@@ -639,6 +641,32 @@ public class OrderSummaryActivity extends BaseActivity {
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    /** SumUp Solo: the amount reaches the terminal by itself; the bill closes once SumUp confirms. */
+    private void payWithSumup(ArrayList<OrderItem> items, double grandTotal, double subTotal, double tipAmount) {
+        hideProgressBar();
+        String fingerprint = PaymentOperation.fingerprint(tableId, items, subTotal, tipAmount, "sumup");
+        SumupPayment.start(this, new CustomConnectionTokenProvider(restaurantId, backendUrl), grandTotal,
+                PaymentOperation.idFor(this, fingerprint), new SumupPayment.Callback() {
+                    @Override
+                    public void onPaid() {
+                        PaymentOperation.settled(OrderSummaryActivity.this, fingerprint);
+                        if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true);
+                        else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card");
+                    }
+
+                    @Override
+                    public void onNotPaid(String reason, boolean declined) {
+                        if (declined) PaymentOperation.settled(OrderSummaryActivity.this, fingerprint);
+                        if (isFinishing()) return;
+                        new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
+                                .setTitle(R.string.sumup_not_paid_title)
+                                .setMessage(reason)
+                                .setPositiveButton(R.string.ok, null)
+                                .show();
+                    }
+                });
     }
 
     private void confirmOwnTerminalPayment(ArrayList<OrderItem> items, double grandTotal, double subTotal, double tipAmount) {

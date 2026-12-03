@@ -309,6 +309,14 @@
                         android:minHeight="56dp"
                         android:text="@string/card_mode_own_terminal"
                         android:textSize="18sp" />
+
+                    <RadioButton
+                        android:id="@+id/radio_card_sumup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/card_mode_sumup"
+                        android:textSize="18sp" />
                 </RadioGroup>
 
                 <LinearLayout
@@ -345,6 +353,42 @@
                     android:text="@string/card_mode_own_terminal_help"
                     android:textAppearance="@style/Ordrino.Text.Hint"
                     android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/group_sumup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/text_sumup_status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/sumup_status_checking"
+                        android:textColor="@color/text_primary"
+                        android:textSize="18sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_sumup_key"
+                        style="@style/Ordrino.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/sumup_enter_key"
+                        app:icon="@drawable/ic_card" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_sumup_pair"
+                        style="@style/Ordrino.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:enabled="false"
+                        android:text="@string/sumup_pair"
+                        app:icon="@drawable/ic_card" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button_pos_link"

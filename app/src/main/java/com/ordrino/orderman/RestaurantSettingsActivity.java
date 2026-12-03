@@ -21,13 +21,15 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 
+import org.json.JSONObject;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Business details printed on fiscal receipts, the default VAT rate, and how this restaurant
- * issues receipts (A-Cube or its own Epson printer) and takes cards (Stripe or its own terminal).
+ * issues receipts (A-Cube or its own Epson printer) and takes cards (Stripe, SumUp or its own terminal).
  * Managers only; the Firestore rules allow exactly these fields.
  */
 public class RestaurantSettingsActivity extends BaseActivity {
@@ -43,6 +45,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
     private String restaurantId;
     private boolean retryStatusOnClick;
     private boolean stripeStatusLoaded;
+    private boolean sumupStatusLoaded;
     private Spinner defaultVat;
     private Button save;
 
@@ -79,10 +82,12 @@ public class RestaurantSettingsActivity extends BaseActivity {
 
         receipts.setOnCheckedChangeListener((group, id) -> findViewById(R.id.group_epson)
                 .setVisibility(id == R.id.radio_receipts_epson ? View.VISIBLE : View.GONE));
-        cardMode.setOnCheckedChangeListener((group, id) -> showCardMode(id == R.id.radio_card_stripe));
+        cardMode.setOnCheckedChangeListener((group, id) -> showCardMode(id));
+        findViewById(R.id.button_sumup_key).setOnClickListener(v -> askSumupKey());
+        findViewById(R.id.button_sumup_pair).setOnClickListener(v -> askPairingCode());
         findViewById(R.id.button_test_printer).setOnClickListener(v -> testPrinter());
         findViewById(R.id.button_pos_link).setOnClickListener(v -> PosLink.show(this, restaurantId, backendUrl,
-                cardMode.getCheckedRadioButtonId() == R.id.radio_card_own_terminal, receiptDevice()));
+                cardMode.getCheckedRadioButtonId() != R.id.radio_card_stripe, receiptDevice()));
 
         save.setEnabled(false);
         restaurantRef.get()
@@ -132,13 +137,119 @@ public class RestaurantSettingsActivity extends BaseActivity {
         }
     }
 
-    private void showCardMode(boolean stripe) {
+    private void showCardMode(int checkedId) {
+        boolean stripe = checkedId == R.id.radio_card_stripe;
+        boolean sumup = checkedId == R.id.radio_card_sumup;
         findViewById(R.id.group_stripe).setVisibility(stripe ? View.VISIBLE : View.GONE);
-        findViewById(R.id.text_own_terminal_help).setVisibility(stripe ? View.GONE : View.VISIBLE);
+        findViewById(R.id.group_sumup).setVisibility(sumup ? View.VISIBLE : View.GONE);
+        findViewById(R.id.text_own_terminal_help).setVisibility(checkedId == R.id.radio_card_own_terminal ? View.VISIBLE : View.GONE);
         if (stripe && backendUrl != null && !stripeStatusLoaded) loadCardPaymentStatus();
+        if (sumup && backendUrl != null && !sumupStatusLoaded) loadSumupStatus();
     }
 
-    // Asks the printer for its state, without printing anything
+    /** SumUp: account connected? terminal paired and online? */
+    private void loadSumupStatus() {
+        sumupStatusLoaded = true;
+        TextView status = findViewById(R.id.text_sumup_status);
+        Button pair = findViewById(R.id.button_sumup_pair);
+        status.setText(R.string.sumup_status_checking);
+        new CustomConnectionTokenProvider(restaurantId, backendUrl).request("GET", "/sumup/status", null,
+                new CustomConnectionTokenProvider.JsonCallback() {
+                    @Override
+                    public void onSuccess(JSONObject response) {
+                        boolean configured = response.optBoolean("configured");
+                        pair.setEnabled(configured);
+                        if (!configured) {
+                            status.setText(R.string.sumup_status_not_set_up);
+                        } else if (!response.optBoolean("paired")) {
+                            status.setText(getString(R.string.sumup_status_account, response.optString("merchant_code")));
+                        } else if (response.isNull("online")) {
+                            status.setText(R.string.sumup_status_paired);
+                        } else {
+                            status.setText(response.optBoolean("online") ? R.string.sumup_status_ready : R.string.sumup_status_offline);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        sumupStatusLoaded = false;
+                        status.setText(getString(R.string.sumup_status_failed, e.getMessage()));
+                    }
+                });
+    }
+
+    private void askSumupKey() {
+        EditText key = new EditText(this);
+        key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setHint(R.string.sumup_key_hint);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.sumup_enter_key)
+                .setMessage(R.string.sumup_key_where)
+                .setView(padded(key))
+                .setPositiveButton(R.string.save, (d, w) -> sendToSumup("/sumup/setup", "api_key", text(key),
+                        response -> getString(R.string.sumup_key_saved, response.optString("merchant_code"))))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void askPairingCode() {
+        EditText code = new EditText(this);
+        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        code.setHint(R.string.sumup_pair_hint);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.sumup_pair)
+                .setMessage(R.string.sumup_pair_steps)
+                .setView(padded(code))
+                .setPositiveButton(R.string.sumup_pair_button, (d, w) -> sendToSumup("/sumup/pair", "pairing_code", text(code),
+                        response -> getString(R.string.sumup_paired)))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private interface Message {
+        String of(JSONObject response);
+    }
+
+    private void sendToSumup(String path, String field, String value, Message done) {
+        if (value.isEmpty()) return;
+        JSONObject body = new JSONObject();
+        try {
+            body.put(field, value);
+        } catch (Exception ignored) {
+            // a string value never fails
+        }
+        TextView status = findViewById(R.id.text_sumup_status);
+        status.setText(R.string.sumup_status_checking);
+        new CustomConnectionTokenProvider(restaurantId, backendUrl).request("POST", path, body,
+                new CustomConnectionTokenProvider.JsonCallback() {
+                    @Override
+                    public void onSuccess(JSONObject response) {
+                        Toast.makeText(RestaurantSettingsActivity.this, done.of(response), Toast.LENGTH_LONG).show();
+                        loadSumupStatus();
+                    }
+
+                    @Override
+                    public void onFailure(Exception e) {
+                        if (isFinishing()) return;
+                        loadSumupStatus();
+                        new MaterialAlertDialogBuilder(RestaurantSettingsActivity.this)
+                                .setTitle(R.string.sumup_title)
+                                .setMessage(e.getMessage())
+                                .setPositiveButton(R.string.ok, null)
+                                .show();
+                    }
+                });
+    }
+
+    // An input field with the dialog's usual side margins
+    private View padded(EditText field) {
+        LinearLayout frame = new LinearLayout(this);
+        int side = Math.round(24 * getResources().getDisplayMetrics().density);
+        frame.setPadding(side, 0, side, 0);
+        frame.addView(field, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return frame;
+    }
+
     /** Where this restaurant's receipts are stored, for the POS link: the device the cards are linked to. */
     private int receiptDevice() {
         int id = receipts.getCheckedRadioButtonId();
@@ -147,6 +258,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         return R.string.pos_link_device_acube;
     }
 
+    // Asks the printer for its state, without printing anything
     private void testPrinter() {
         String ip = text(printerIp);
         Button test = findViewById(R.id.button_test_printer);
@@ -260,8 +372,9 @@ public class RestaurantSettingsActivity extends BaseActivity {
             String stored = payments.departments.get(field.getKey());
             if (stored != null) field.getValue().setText(stored);
         }
-        cardMode.check(payments.usesOwnCardTerminal() ? R.id.radio_card_own_terminal : R.id.radio_card_stripe);
-        showCardMode(!payments.usesOwnCardTerminal());
+        cardMode.check(payments.usesSumup() ? R.id.radio_card_sumup
+                : payments.usesOwnCardTerminal() ? R.id.radio_card_own_terminal : R.id.radio_card_stripe);
+        showCardMode(cardMode.getCheckedRadioButtonId());
         save.setEnabled(true);
     }
 
@@ -298,8 +411,9 @@ public class RestaurantSettingsActivity extends BaseActivity {
             if (value.matches("\\d{1,2}")) departments.put(field.getKey(), value);
         }
         updates.put("epson_departments", departments);
-        updates.put("card_mode", cardMode.getCheckedRadioButtonId() == R.id.radio_card_own_terminal
-                ? PaymentSettings.CARD_OWN_TERMINAL : PaymentSettings.CARD_STRIPE);
+        int card = cardMode.getCheckedRadioButtonId();
+        updates.put("card_mode", card == R.id.radio_card_own_terminal ? PaymentSettings.CARD_OWN_TERMINAL
+                : card == R.id.radio_card_sumup ? PaymentSettings.CARD_SUMUP : PaymentSettings.CARD_STRIPE);
 
         save.setEnabled(false);
         restaurantRef.update(updates)

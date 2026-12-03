@@ -11,6 +11,7 @@ import java.util.Map;
  *   receipt_mode       "acube" (digital receipt, QR code) | "epson" (own fiscal printer)
  *                      | "register" (paid on the restaurant's own till, e.g. DISH: no receipt from Ordrino)
  *   card_mode          "stripe" (Tap to Pay on the phone) | "own_terminal" (e.g. Nexi, amount typed in)
+ *                      | "sumup" (SumUp Solo, amount sent to the terminal, see SumupPayment)
  *   epson_printer_ip   e.g. "192.168.1.50"
  *   epson_departments  {"22": "1", "10": "2", "4": "3", "5": "4", "tip": "5"}
  */
@@ -21,6 +22,7 @@ public final class PaymentSettings {
     public static final String RECEIPTS_REGISTER = "register";
     public static final String CARD_STRIPE = "stripe";
     public static final String CARD_OWN_TERMINAL = "own_terminal";
+    public static final String CARD_SUMUP = "sumup";
 
     public final String receiptMode;
     public final String cardMode;
@@ -43,7 +45,8 @@ public final class PaymentSettings {
         if (restaurant == null || !restaurant.exists()) return defaults();
         String stored = restaurant.getString("receipt_mode");
         String receipts = RECEIPTS_EPSON.equals(stored) || RECEIPTS_REGISTER.equals(stored) ? stored : RECEIPTS_ACUBE;
-        String card = CARD_OWN_TERMINAL.equals(restaurant.getString("card_mode")) ? CARD_OWN_TERMINAL : CARD_STRIPE;
+        String storedCard = restaurant.getString("card_mode");
+        String card = CARD_OWN_TERMINAL.equals(storedCard) || CARD_SUMUP.equals(storedCard) ? storedCard : CARD_STRIPE;
         Map<String, String> departments = new HashMap<>();
         Object storedDepartments = restaurant.get("epson_departments");
         if (storedDepartments instanceof Map) {
@@ -65,5 +68,9 @@ public final class PaymentSettings {
 
     public boolean usesOwnCardTerminal() {
         return CARD_OWN_TERMINAL.equals(cardMode);
+    }
+
+    public boolean usesSumup() {
+        return CARD_SUMUP.equals(cardMode);
     }
 }
