@@ -42,7 +42,7 @@ public class DailyClosingActivity extends BaseActivity {
 
     private static final String TAG = "DailyClosing";
     private static final String PREFS = "daily_closing";
-    // A closing the printer did but Ordrino couldn't save yet (printer info as JSON)
+    // A closing the printer did but Ordrino couldn't save yet: {"id": ..., "printer": {...}}
     private static final String UNSAVED = "unsaved_closing";
     private static final int BATCH_LIMIT = 450; // Firestore allows 500 writes per batch
 
@@ -245,7 +245,7 @@ public class DailyClosingActivity extends BaseActivity {
                             .setTitle(R.string.closing_no_answer_title)
                             .setMessage(R.string.closing_no_answer_message)
                             .setCancelable(false)
-                            .setPositiveButton(R.string.closing_it_printed, (d, w) -> save(null))
+                            .setPositiveButton(R.string.closing_it_printed, (d, w) -> save(newClosingId(), null))
                             .setNeutralButton(R.string.closing_nothing_printed, (d, w) -> runClosing())
                             .setNegativeButton(R.string.cancel, null)
                             .show();
@@ -254,7 +254,7 @@ public class DailyClosingActivity extends BaseActivity {
                 } else if (!closed.success) {
                     showMessage(R.string.closing_failed_title, closed.message(this));
                 } else {
-                    save(closed.info);
+                    save(newClosingId(), closed.info);
                 }
             });
         }).start();
@@ -264,18 +264,34 @@ public class DailyClosingActivity extends BaseActivity {
      * Saves the closing and marks every sale not closed yet as part of it. {@code printerInfo} is
      * null when staff confirmed the closing from the paper because the printer didn't answer.
      */
-    private void save(Map<String, String> printerInfo) {
+    private void save(String closingId, Map<String, String> printerInfo) {
         // Remember it first: if saving fails, the printer's closing is not lost
-        String pending = toJson(printerInfo);
+        String pending = toJson(closingId, printerInfo);
         prefs().edit().putString(UNSAVED, pending).apply();
         setBusy(true, R.string.closing_saving);
+        DocumentReference closureRef = restaurantRef.collection("closures").document(closingId);
+        closureRef.get().addOnSuccessListener(existing -> {
+            if (existing.exists()) {
+                // An earlier attempt got through after all
+                prefs().edit().remove(UNSAVED).apply();
+                setBusy(false, 0);
+                load();
+                return;
+            }
+            saveNew(closureRef, printerInfo, pending);
+        }).addOnFailureListener(e -> {
+            setBusy(false, 0);
+            askToSaveAgain(pending, getString(R.string.closing_save_failed, e.getMessage()));
+        });
+    }
+
+    private void saveNew(DocumentReference closureRef, Map<String, String> printerInfo, String pending) {
         unclosedSales().get().addOnSuccessListener(sales -> {
             DailyTotals sum = new DailyTotals();
             for (DocumentSnapshot sale : sales) sum.add(sale.getData());
             Long printerCents = printerInfo != null ? EpsonFiscalPrinter.cents(printerInfo.get("dailyAmount")) : null;
             Long difference = sum.differenceTo(printerCents);
 
-            DocumentReference closureRef = restaurantRef.collection("closures").document();
             Map<String, Object> closure = new HashMap<>();
             FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
             closure.put("created_at", FieldValue.serverTimestamp());
@@ -357,7 +373,7 @@ public class DailyClosingActivity extends BaseActivity {
                 .setTitle(R.string.closing_not_saved_title)
                 .setMessage(message)
                 .setCancelable(false)
-                .setPositiveButton(R.string.closing_save_again, (d, w) -> save(fromJson(pending)))
+                .setPositiveButton(R.string.closing_save_again, (d, w) -> save(closingIdOf(pending), printerInfoOf(pending)))
                 .setNegativeButton(R.string.later, null)
                 .show();
     }
@@ -399,15 +415,33 @@ public class DailyClosingActivity extends BaseActivity {
         return android.text.TextUtils.join(", ", numbers);
     }
 
-    // The printer's answer is kept as {"zRepNumber": "...", ...}; "{}" means confirmed from paper
-    private static String toJson(Map<String, String> info) {
-        return info == null ? "{}" : new JSONObject(info).toString();
+    private String newClosingId() {
+        return restaurantRef.collection("closures").document().getId();
     }
 
-    private static Map<String, String> fromJson(String json) {
+    // No "printer" means the closing was confirmed from the paper
+    private static String toJson(String closingId, Map<String, String> info) {
         try {
-            JSONObject object = new JSONObject(json);
-            if (object.length() == 0) return null;
+            JSONObject json = new JSONObject().put("id", closingId);
+            if (info != null) json.put("printer", new JSONObject(info));
+            return json.toString();
+        } catch (JSONException e) {
+            return "{}";
+        }
+    }
+
+    private String closingIdOf(String pending) {
+        try {
+            return new JSONObject(pending).getString("id");
+        } catch (JSONException e) {
+            return newClosingId();
+        }
+    }
+
+    private static Map<String, String> printerInfoOf(String pending) {
+        try {
+            JSONObject object = new JSONObject(pending).optJSONObject("printer");
+            if (object == null) return null;
             Map<String, String> info = new HashMap<>();
             for (Iterator<String> keys = object.keys(); keys.hasNext(); ) {
                 String key = keys.next();

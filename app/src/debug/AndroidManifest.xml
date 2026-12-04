@@ -6,5 +6,9 @@
         <receiver
             android:name=".DebugUpdateReceiver"
             android:exported="true" />
+        <!-- Lets adb cut Firestore off while the Wi-Fi stays (debug builds only) -->
+        <receiver
+            android:name=".DebugNetworkReceiver"
+            android:exported="true" />
     </application>
 </manifest>

@@ -564,7 +564,7 @@ Password: %2$s</string>
     <string name="closing_line_payments">Payments: %1$d</string>
     <string name="closing_line_cash">Cash: %1$s</string>
     <string name="closing_line_card">Card: %1$s</string>
-    <string name="closing_line_card_via">   %1$s: %2$s</string>
+    <string name="closing_line_card_via">"   · %1$s: %2$s"</string>
     <string name="closing_line_register">Paid on your own register: %1$s</string>
     <string name="closing_line_tips">Tips (included): %1$s</string>
     <string name="closing_line_total">Total: %1$s</string>
@@ -605,9 +605,10 @@ Difference: %4$s. Usually receipts or voids made directly on the printer.</strin
     <string name="closing_history_title">Last closings</string>
     <string name="closing_history_none">No closings yet.</string>
     <string name="closing_history_line">%1$s · no. %2$s · %3$s</string>
-    <string name="closing_history_difference"> · difference %1$s</string>
+    <string name="closing_history_difference">" · difference %1$s"</string>
     <string name="closing_load_failed">Could not load the day: %1$s</string>
     <string name="payment_not_saved_title">Payment done, not saved yet</string>
     <string name="payment_not_saved_message">The money is taken and the receipt is issued, but Ordrino could not save it (%1$s). Do NOT take the payment again: Ordrino keeps trying by itself and takes the items off the bill as soon as the connection is back.</string>
     <string name="payment_saved_now">The payment is saved now.</string>
+    <string name="payment_waiting_internet">no internet connection</string>
 </resources>

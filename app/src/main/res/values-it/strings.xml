@@ -512,7 +512,7 @@
     <string name="closing_line_payments">Pagamenti: %1$d</string>
     <string name="closing_line_cash">Contanti: %1$s</string>
     <string name="closing_line_card">Carta: %1$s</string>
-    <string name="closing_line_card_via">   %1$s: %2$s</string>
+    <string name="closing_line_card_via">"   · %1$s: %2$s"</string>
     <string name="closing_line_register">Pagato sulla cassa propria: %1$s</string>
     <string name="closing_line_tips">Mance (incluse): %1$s</string>
     <string name="closing_line_total">Totale: %1$s</string>
@@ -553,9 +553,10 @@ Differenza: %4$s. Di solito scontrini o storni fatti direttamente sulla stampant
     <string name="closing_history_title">Ultime chiusure</string>
     <string name="closing_history_none">Ancora nessuna chiusura.</string>
     <string name="closing_history_line">%1$s · n. %2$s · %3$s</string>
-    <string name="closing_history_difference"> · differenza %1$s</string>
+    <string name="closing_history_difference">" · differenza %1$s"</string>
     <string name="closing_load_failed">Impossibile caricare la giornata: %1$s</string>
     <string name="payment_not_saved_title">Pagamento fatto, non ancora salvato</string>
     <string name="payment_not_saved_message">Il denaro è incassato e lo scontrino emesso, ma Ordrino non è riuscito a salvare il pagamento (%1$s). NON incassare di nuovo: Ordrino riprova da solo e toglie le voci dal conto appena torna la connessione.</string>
     <string name="payment_saved_now">Il pagamento ora è salvato.</string>
+    <string name="payment_waiting_internet">nessuna connessione a internet</string>
 </resources>

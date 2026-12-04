@@ -47,16 +47,19 @@ final class Sale {
     final String id;
     private final String method;
     private final String via;
+    /** What was charged for the items (without tip): the receipt's amount, not what the bill shows */
+    private final double items;
     private final double tip;
     private final String receipt;
     private final boolean confirmedByPrinter;
     private final Map<String, String> printerInfo;
 
-    private Sale(String id, String method, String via, double tip, String receipt, boolean confirmedByPrinter,
-                 Map<String, String> printerInfo) {
+    private Sale(String id, String method, String via, double items, double tip, String receipt,
+                 boolean confirmedByPrinter, Map<String, String> printerInfo) {
         this.id = id;
         this.method = method;
         this.via = via;
+        this.items = items;
         this.tip = tip;
         this.receipt = receipt;
         this.confirmedByPrinter = confirmedByPrinter;
@@ -64,18 +67,30 @@ final class Sale {
     }
 
     /** Receipt printed on the restaurant's Epson; {@code printerInfo} null when staff confirmed it by hand. */
-    static Sale epson(boolean card, String via, double tip, Map<String, String> printerInfo) {
-        return new Sale(newId(), card ? CARD : CASH, card ? via : null, tip, RECEIPT_EPSON, printerInfo != null, printerInfo);
+    static Sale epson(boolean card, String via, double items, double tip, Map<String, String> printerInfo) {
+        return new Sale(newId(), card ? CARD : CASH, card ? via : null, items, tip, RECEIPT_EPSON,
+                printerInfo != null, printerInfo);
     }
 
     /** Digital receipt from A-Cube. */
-    static Sale acube(boolean card, String via, double tip) {
-        return new Sale(newId(), card ? CARD : CASH, card ? via : null, tip, RECEIPT_ACUBE, true, null);
+    static Sale acube(boolean card, String via, double items, double tip) {
+        return new Sale(newId(), card ? CARD : CASH, card ? via : null, items, tip, RECEIPT_ACUBE, true, null);
     }
 
     /** Paid and receipted on the restaurant's own register. */
-    static Sale onRegister() {
-        return new Sale(newId(), ON_REGISTER, null, 0, RECEIPT_REGISTER, true, null);
+    static Sale onRegister(double items) {
+        return new Sale(newId(), ON_REGISTER, null, items, 0, RECEIPT_REGISTER, true, null);
+    }
+
+    /** The items' total, as charged. */
+    static double itemsTotal(java.util.List<OrderItem> items) {
+        double total = 0;
+        for (OrderItem item : items) total += item.getPrice() * item.getQuantity();
+        return Money.round(total);
+    }
+
+    long itemsCents() {
+        return Money.toCents(items);
     }
 
     private static String newId() {
@@ -89,6 +104,7 @@ final class Sale {
         json.put("id", id);
         json.put("method", method);
         json.put("via", via);
+        json.put("items", items);
         json.put("tip", tip);
         json.put("receipt", receipt);
         json.put("confirmed", confirmedByPrinter);
@@ -107,12 +123,12 @@ final class Sale {
             }
         }
         return new Sale(json.getString("id"), json.getString("method"),
-                json.isNull("via") ? null : json.optString("via", null), json.getDouble("tip"),
+                json.isNull("via") ? null : json.optString("via", null), json.getDouble("items"), json.getDouble("tip"),
                 json.getString("receipt"), json.getBoolean("confirmed"), printer);
     }
 
-    Map<String, Object> toMap(double itemsTotal, int tableNumber, String staffUid) {
-        long itemsCents = Money.toCents(itemsTotal);
+    Map<String, Object> toMap(int tableNumber, String staffUid) {
+        long itemsCents = Money.toCents(items);
         long tipCents = Money.toCents(tip);
         Map<String, Object> data = new HashMap<>();
         data.put(CREATED_AT, FieldValue.serverTimestamp());

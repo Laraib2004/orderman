@@ -512,7 +512,7 @@
     <string name="closing_line_payments">Zahlungen: %1$d</string>
     <string name="closing_line_cash">Bar: %1$s</string>
     <string name="closing_line_card">Karte: %1$s</string>
-    <string name="closing_line_card_via">   %1$s: %2$s</string>
+    <string name="closing_line_card_via">"   · %1$s: %2$s"</string>
     <string name="closing_line_register">An der eigenen Kasse bezahlt: %1$s</string>
     <string name="closing_line_tips">Trinkgeld (enthalten): %1$s</string>
     <string name="closing_line_total">Gesamt: %1$s</string>
@@ -553,9 +553,10 @@ Differenz: %4$s. Meist Belege oder Stornos direkt am Drucker.</string>
     <string name="closing_history_title">Letzte Abschlüsse</string>
     <string name="closing_history_none">Noch keine Abschlüsse.</string>
     <string name="closing_history_line">%1$s · Nr. %2$s · %3$s</string>
-    <string name="closing_history_difference"> · Differenz %1$s</string>
+    <string name="closing_history_difference">" · Differenz %1$s"</string>
     <string name="closing_load_failed">Der Tag konnte nicht geladen werden: %1$s</string>
     <string name="payment_not_saved_title">Zahlung erledigt, noch nicht gespeichert</string>
     <string name="payment_not_saved_message">Das Geld ist kassiert und der Beleg ausgestellt, aber Ordrino konnte die Zahlung nicht speichern (%1$s). NICHT noch einmal kassieren: Ordrino versucht es selbst weiter und nimmt die Positionen von der Rechnung, sobald die Verbindung wieder da ist.</string>
     <string name="payment_saved_now">Die Zahlung ist jetzt gespeichert.</string>
+    <string name="payment_waiting_internet">keine Internetverbindung</string>
 </resources>
