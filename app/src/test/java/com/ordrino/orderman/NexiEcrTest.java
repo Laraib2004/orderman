@@ -171,7 +171,10 @@ public class NexiEcrTest {
             return new NexiEcr("127.0.0.1", server.getLocalPort(), TID, "");
         }
 
-        int acksReceived() {
+        /** ACKs the terminal got; pay() can return before the terminal's thread has read the last one. */
+        int acksReceived() throws InterruptedException {
+            long until = System.currentTimeMillis() + 2000;
+            while (acks == 0 && System.currentTimeMillis() < until) Thread.sleep(10);
             return acks;
         }
 
