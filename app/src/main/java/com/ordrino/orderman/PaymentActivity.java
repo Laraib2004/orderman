@@ -202,9 +202,13 @@ public class PaymentActivity extends BaseActivity {
         resultIntent.putExtra(EXTRA_INVOICE_PDF_URL, invoiceUrl);
         setResult(RESULT_OK, resultIntent);
 
-        // The card was charged, so the table is paid even if the fiscal receipt failed.
+        // The card was charged, so the table is paid even if the fiscal receipt failed. Without
+        // an error there is simply no digital receipt: the restaurant's Epson printer prints it
+        // (OrderSummaryActivity does that next).
         if (invoiceUrl == null || invoiceUrl.isEmpty()) {
-            Toast.makeText(this, getString(R.string.card_charged_no_receipt, fiscalError), Toast.LENGTH_LONG).show();
+            if (fiscalError != null) {
+                Toast.makeText(this, getString(R.string.card_charged_no_receipt, fiscalError), Toast.LENGTH_LONG).show();
+            }
             finish();
             return;
         }

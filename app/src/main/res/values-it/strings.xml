@@ -501,4 +501,61 @@
         <item>Birra</item>
         <item>Gelato</item>
     </string-array>
+    <!-- Daily closing (DailyClosingActivity) -->
+    <string name="title_closing">Chiusura giornaliera</string>
+    <string name="tile_closing">Chiusura giornaliera</string>
+    <string name="tile_closing_subtitle">Chiudi la giornata sulla stampante fiscale</string>
+    <string name="tile_closing_overdue">Non chiusa dal %1$s: chiudi ora la giornata</string>
+    <string name="closing_hint">La chiusura termina la giornata fiscale sulla stampante Epson e la invia all\'Agenzia delle Entrate. Falla una volta al giorno, dopo l\'ultimo conto.</string>
+    <string name="closing_not_epson">La chiusura giornaliera serve solo con una stampante fiscale Epson propria. A-Cube e la cassa propria chiudono la giornata da sole.</string>
+    <string name="closing_totals_title">Dall\'ultima chiusura</string>
+    <string name="closing_line_payments">Pagamenti: %1$d</string>
+    <string name="closing_line_cash">Contanti: %1$s</string>
+    <string name="closing_line_card">Carta: %1$s</string>
+    <string name="closing_line_card_via">   %1$s: %2$s</string>
+    <string name="closing_line_register">Pagato sulla cassa propria: %1$s</string>
+    <string name="closing_line_tips">Mance (incluse): %1$s</string>
+    <string name="closing_line_total">Totale: %1$s</string>
+    <string name="closing_line_printer">Scontrini sulla stampante Epson: %1$d · %2$s</string>
+    <string name="via_stripe">Tap to Pay</string>
+    <string name="via_sumup">SumUp</string>
+    <string name="via_nexi">Nexi</string>
+    <string name="via_own_terminal">Terminale proprio</string>
+    <string name="via_other">Altro</string>
+    <string name="closing_warn_open">Conti ancora aperti: tavolo %1$s. Chiudili prima, altrimenti contano per domani.</string>
+    <string name="closing_warn_unconfirmed">%1$d scontrino/i confermato/i dal personale, non dalla stampante (tavolo %2$s). Controlla sulla carta della stampante che siano stati davvero stampati.</string>
+    <string name="closing_reading">Stampa lettura (X)</string>
+    <string name="closing_reading_running">Stampa della lettura…</string>
+    <string name="closing_reading_done">Lettura stampata. Non è stato chiuso nulla.</string>
+    <string name="closing_reading_failed_title">Lettura non stampata</string>
+    <string name="closing_close">Chiudi la giornata (Z)</string>
+    <string name="closing_confirm_title">Chiudere la giornata?</string>
+    <string name="closing_confirm_message">La stampante chiude la giornata fiscale e la invia all\'Agenzia delle Entrate. Non si può annullare.</string>
+    <string name="closing_running">Chiusura in corso… può volerci fino a un minuto.</string>
+    <string name="closing_saving">Salvataggio della chiusura…</string>
+    <string name="closing_no_answer_title">La chiusura è stata stampata?</string>
+    <string name="closing_no_answer_message">La stampante non ha risposto in tempo. La chiusura POTREBBE essere avvenuta: controlla la carta della stampante.</string>
+    <string name="closing_it_printed">È stata stampata</string>
+    <string name="closing_nothing_printed">Niente stampato: riprova</string>
+    <string name="closing_failed_title">Giornata non chiusa</string>
+    <string name="closing_done_title">Giornata chiusa</string>
+    <string name="closing_done_match">Chiusura n. %1$s.
+Stampante: %2$s · Ordrino: %3$s ✓</string>
+    <string name="closing_done_difference">Chiusura n. %1$s.
+Stampante: %2$s · Ordrino: %3$s
+Differenza: %4$s. Di solito scontrini o storni fatti direttamente sulla stampante.</string>
+    <string name="closing_done_unknown">Chiusura n. %1$s salvata. La stampante non ha comunicato il totale: confronta la chiusura su carta con i %2$s di Ordrino.</string>
+    <string name="closing_not_saved_title">Chiusura non salvata</string>
+    <string name="closing_save_failed">La giornata è chiusa sulla stampante, ma Ordrino non è riuscito a salvarla: %1$s</string>
+    <string name="closing_save_pending">L\'ultima chiusura è stata fatta sulla stampante ma non ancora salvata in Ordrino.</string>
+    <string name="closing_save_again">Salva ora</string>
+    <string name="later">Più tardi</string>
+    <string name="closing_history_title">Ultime chiusure</string>
+    <string name="closing_history_none">Ancora nessuna chiusura.</string>
+    <string name="closing_history_line">%1$s · n. %2$s · %3$s</string>
+    <string name="closing_history_difference"> · differenza %1$s</string>
+    <string name="closing_load_failed">Impossibile caricare la giornata: %1$s</string>
+    <string name="payment_not_saved_title">Pagamento fatto, non ancora salvato</string>
+    <string name="payment_not_saved_message">Il denaro è incassato e lo scontrino emesso, ma Ordrino non è riuscito a salvare il pagamento (%1$s). NON incassare di nuovo: Ordrino riprova da solo e toglie le voci dal conto appena torna la connessione.</string>
+    <string name="payment_saved_now">Il pagamento ora è salvato.</string>
 </resources>

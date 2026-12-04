@@ -69,6 +69,39 @@ public class EpsonFiscalPrinterTest {
     }
 
     @Test
+    public void receiptAnswerGivesNumberClosingAndSerial() {
+        EpsonFiscalPrinter.Result result = EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"2\">"
+                + "<addInfo><elementList>lastCommand,printerStatus,fiscalReceiptNumber,fiscalReceiptAmount,zRepNumber,serialNumber</elementList>"
+                + "<lastCommand>74</lastCommand><printerStatus>20010</printerStatus>"
+                + "<fiscalReceiptNumber>42</fiscalReceiptNumber><fiscalReceiptAmount>19,50</fiscalReceiptAmount>"
+                + "<zRepNumber>118</zRepNumber><serialNumber>99IEB004001</serialNumber></addInfo></response>");
+        assertTrue(result.success);
+        assertEquals("42", result.info.get("fiscalReceiptNumber"));
+        assertEquals("118", result.info.get("zRepNumber"));
+        assertEquals("99IEB004001", result.info.get("serialNumber"));
+        assertEquals(Long.valueOf(1950), EpsonFiscalPrinter.cents(result.info.get("fiscalReceiptAmount")));
+        assertFalse(result.info.containsKey("elementList"));
+    }
+
+    @Test
+    public void reportsUseTheFiscalReportCommands() {
+        String reading = EpsonFiscalPrinter.reportXml(EpsonFiscalPrinter.Report.READING);
+        assertTrue(reading.contains("<printerFiscalReport><printXReport operator=\"1\" /></printerFiscalReport>"));
+        String closing = EpsonFiscalPrinter.reportXml(EpsonFiscalPrinter.Report.CLOSING);
+        assertTrue(closing.contains("<printXZReport operator=\"1\" timeout=\""));
+        assertFalse(closing.contains("printZReport operator")); // the X reading always comes with it
+    }
+
+    @Test
+    public void printerAmountsBecomeCents() {
+        assertEquals(Long.valueOf(33233), EpsonFiscalPrinter.cents("332,33"));
+        assertEquals(Long.valueOf(133233), EpsonFiscalPrinter.cents("1.332,33"));
+        assertEquals(Long.valueOf(0), EpsonFiscalPrinter.cents("0,00"));
+        assertEquals(null, EpsonFiscalPrinter.cents(""));
+        assertEquals(null, EpsonFiscalPrinter.cents("abc"));
+    }
+
+    @Test
     public void onlyLocalNetworkPrintersAreAllowed() {
         assertTrue(EpsonFiscalPrinter.isLocalAddress("192.168.1.50"));
         assertTrue(EpsonFiscalPrinter.isLocalAddress("10.0.0.7"));

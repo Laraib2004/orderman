@@ -95,6 +95,10 @@
             android:exported="false"
             android:label="@string/title_staff" />
         <activity
+            android:name=".DailyClosingActivity"
+            android:exported="false"
+            android:label="@string/title_closing" />
+        <activity
             android:name=".HomeActivity"
             android:exported="false"
             android:theme="@style/Theme.OrderManApp.NoTitle" />

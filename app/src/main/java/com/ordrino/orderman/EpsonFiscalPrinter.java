@@ -10,6 +10,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -120,6 +121,27 @@ public final class EpsonFiscalPrinter {
         return envelope("<printerCommand><queryPrinterStatus operator=\"1\" statusType=\"1\" /></printerCommand>");
     }
 
+    /** Daily reports: the X reading only prints totals, the Z closing ends the fiscal day. */
+    public enum Report {
+        READING("printXReport"),
+        CLOSING("printXZReport"); // X reading on paper, then the Z closing
+
+        final String command;
+
+        Report(String command) {
+            this.command = command;
+        }
+    }
+
+    // The closing also sends the day to the Agenzia delle Entrate, which takes a while
+    private static final int CLOSING_TIMEOUT_MS = 90_000;
+
+    static String reportXml(Report report) {
+        String timeout = report == Report.CLOSING ? " timeout=\"" + (CLOSING_TIMEOUT_MS - 10_000) + "\"" : "";
+        return envelope("<printerFiscalReport><" + report.command + " operator=\"1\"" + timeout
+                + " /></printerFiscalReport>");
+    }
+
     private static String envelope(String body) {
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
                 + "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>"
@@ -169,11 +191,17 @@ public final class EpsonFiscalPrinter {
         /** Text resource explaining a failure; {@link #code} fills in R.string.epson_refused_code */
         public final int messageRes;
         public final String code;
+        /**
+         * What the printer reports back, e.g. fiscalReceiptNumber, zRepNumber, serialNumber,
+         * fiscalReceiptAmount and, after a closing, dailyAmount. Empty when it sent nothing.
+         */
+        public final Map<String, String> info;
 
-        Result(boolean success, int messageRes, String code) {
+        Result(boolean success, int messageRes, String code, Map<String, String> info) {
             this.success = success;
             this.messageRes = messageRes;
             this.code = code;
+            this.info = info;
         }
 
         public String message(Context context) {
@@ -184,22 +212,42 @@ public final class EpsonFiscalPrinter {
     /** Prints a fiscal receipt. Blocking: call from a background thread. */
     public static Result printReceipt(String printerIp, List<Line> lines, double tip, boolean card,
                                       Map<String, String> departments) throws IOException {
-        return parse(post(printerIp, receiptXml(lines, tip, card, departments)));
+        return parse(post(printerIp, receiptXml(lines, tip, card, departments), TIMEOUT_MS));
     }
 
     /** Checks that the printer answers. Blocking: call from a background thread. */
     public static Result checkStatus(String printerIp) throws IOException {
-        return parse(post(printerIp, statusXml()));
+        return parse(post(printerIp, statusXml(), TIMEOUT_MS));
     }
 
-    // The answer looks like <response success="true" code="" status="2">...</response>
+    /** Prints the X reading or does the Z closing. Blocking: call from a background thread. */
+    public static Result printReport(String printerIp, Report report) throws IOException {
+        return parse(post(printerIp, reportXml(report), report == Report.CLOSING ? CLOSING_TIMEOUT_MS : TIMEOUT_MS));
+    }
+
+    // The answer looks like <response success="true" code="" status="2"><addInfo>...</addInfo></response>
     static Result parse(String response) {
         Matcher success = Pattern.compile("<response[^>]*success=\"(true|false)\"").matcher(response);
-        if (!success.find()) return new Result(false, R.string.epson_unknown_answer, "");
-        if ("true".equals(success.group(1))) return new Result(true, R.string.epson_test_ok, "");
+        if (!success.find()) return new Result(false, R.string.epson_unknown_answer, "", new HashMap<>());
+        Map<String, String> info = new HashMap<>();
+        Matcher field = Pattern.compile("<(\\w+)>([^<]*)</\\1>").matcher(response);
+        while (field.find()) {
+            if (!"elementList".equals(field.group(1))) info.put(field.group(1), field.group(2).trim());
+        }
+        if ("true".equals(success.group(1))) return new Result(true, R.string.epson_test_ok, "", info);
         Matcher code = Pattern.compile("code=\"([^\"]*)\"").matcher(response);
         String reason = code.find() ? code.group(1) : "";
-        return new Result(false, explain(reason), reason);
+        return new Result(false, explain(reason), reason, info);
+    }
+
+    /** An amount as the printer writes it ("1.332,33") in cents, or null if there is none. */
+    static Long cents(String printerAmount) {
+        if (printerAmount == null || printerAmount.trim().isEmpty()) return null;
+        try {
+            return Math.round(Double.parseDouble(printerAmount.trim().replace(".", "").replace(',', '.')) * 100);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     // Codes from Epson's "ePOS Fiscal Print Solution Development Guide", chapter 6.2
@@ -220,7 +268,7 @@ public final class EpsonFiscalPrinter {
      * private-network addresses are allowed, so receipts never travel over the internet
      * unencrypted (release builds otherwise allow HTTPS only).
      */
-    static String post(String printerIp, String xml) throws IOException {
+    static String post(String printerIp, String xml, int timeoutMs) throws IOException {
         if (!isLocalAddress(printerIp)) {
             throw new NotLocalException();
         }
@@ -236,7 +284,7 @@ public final class EpsonFiscalPrinter {
             } catch (IOException e) {
                 throw new UnreachableException();
             }
-            socket.setSoTimeout(TIMEOUT_MS);
+            socket.setSoTimeout(timeoutMs);
             OutputStream out = socket.getOutputStream();
             out.write(header.getBytes(StandardCharsets.US_ASCII));
             out.write(body);

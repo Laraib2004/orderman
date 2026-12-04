@@ -501,4 +501,61 @@
         <item>Bier</item>
         <item>Eis</item>
     </string-array>
+    <!-- Daily closing (DailyClosingActivity) -->
+    <string name="title_closing">Tagesabschluss</string>
+    <string name="tile_closing">Tagesabschluss</string>
+    <string name="tile_closing_subtitle">Den Tag am Fiskaldrucker abschließen</string>
+    <string name="tile_closing_overdue">Seit %1$s nicht abgeschlossen: jetzt abschließen</string>
+    <string name="closing_hint">Der Abschluss beendet den Steuertag am Epson-Drucker und sendet ihn an die Agenzia delle Entrate. Einmal am Tag nach der letzten Rechnung machen.</string>
+    <string name="closing_not_epson">Der Tagesabschluss ist nur mit eigenem Epson-Fiskaldrucker nötig. A-Cube und die eigene Kasse schließen den Tag selbst ab.</string>
+    <string name="closing_totals_title">Seit dem letzten Abschluss</string>
+    <string name="closing_line_payments">Zahlungen: %1$d</string>
+    <string name="closing_line_cash">Bar: %1$s</string>
+    <string name="closing_line_card">Karte: %1$s</string>
+    <string name="closing_line_card_via">   %1$s: %2$s</string>
+    <string name="closing_line_register">An der eigenen Kasse bezahlt: %1$s</string>
+    <string name="closing_line_tips">Trinkgeld (enthalten): %1$s</string>
+    <string name="closing_line_total">Gesamt: %1$s</string>
+    <string name="closing_line_printer">Belege am Epson-Drucker: %1$d · %2$s</string>
+    <string name="via_stripe">Tap to Pay</string>
+    <string name="via_sumup">SumUp</string>
+    <string name="via_nexi">Nexi</string>
+    <string name="via_own_terminal">Eigenes Terminal</string>
+    <string name="via_other">Andere</string>
+    <string name="closing_warn_open">Noch offene Rechnungen: Tisch %1$s. Zuerst abschließen, sonst zählen sie für morgen.</string>
+    <string name="closing_warn_unconfirmed">%1$d Beleg(e) wurden vom Personal bestätigt, nicht vom Drucker (Tisch %2$s). Auf dem Papier des Druckers prüfen, ob sie wirklich gedruckt wurden.</string>
+    <string name="closing_reading">Zwischenbericht drucken (X)</string>
+    <string name="closing_reading_running">Zwischenbericht wird gedruckt…</string>
+    <string name="closing_reading_done">Zwischenbericht gedruckt. Nichts wurde abgeschlossen.</string>
+    <string name="closing_reading_failed_title">Zwischenbericht nicht gedruckt</string>
+    <string name="closing_close">Tag abschließen (Z)</string>
+    <string name="closing_confirm_title">Tag abschließen?</string>
+    <string name="closing_confirm_message">Der Drucker schließt den Steuertag ab und sendet ihn an die Agenzia delle Entrate. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="closing_running">Abschluss läuft… das kann bis zu einer Minute dauern.</string>
+    <string name="closing_saving">Abschluss wird gespeichert…</string>
+    <string name="closing_no_answer_title">Wurde der Abschluss gedruckt?</string>
+    <string name="closing_no_answer_message">Der Drucker hat nicht rechtzeitig geantwortet. Der Abschluss wurde VIELLEICHT gemacht: Papier des Druckers prüfen.</string>
+    <string name="closing_it_printed">Wurde gedruckt</string>
+    <string name="closing_nothing_printed">Nichts gedruckt: nochmal</string>
+    <string name="closing_failed_title">Tag nicht abgeschlossen</string>
+    <string name="closing_done_title">Tag abgeschlossen</string>
+    <string name="closing_done_match">Abschluss Nr. %1$s.
+Drucker: %2$s · Ordrino: %3$s ✓</string>
+    <string name="closing_done_difference">Abschluss Nr. %1$s.
+Drucker: %2$s · Ordrino: %3$s
+Differenz: %4$s. Meist Belege oder Stornos direkt am Drucker.</string>
+    <string name="closing_done_unknown">Abschluss Nr. %1$s gespeichert. Der Drucker hat keine Summe gemeldet: den Papierabschluss mit Ordrinos %2$s vergleichen.</string>
+    <string name="closing_not_saved_title">Abschluss nicht gespeichert</string>
+    <string name="closing_save_failed">Der Tag ist am Drucker abgeschlossen, aber Ordrino konnte ihn nicht speichern: %1$s</string>
+    <string name="closing_save_pending">Der letzte Abschluss wurde am Drucker gemacht, aber noch nicht in Ordrino gespeichert.</string>
+    <string name="closing_save_again">Jetzt speichern</string>
+    <string name="later">Später</string>
+    <string name="closing_history_title">Letzte Abschlüsse</string>
+    <string name="closing_history_none">Noch keine Abschlüsse.</string>
+    <string name="closing_history_line">%1$s · Nr. %2$s · %3$s</string>
+    <string name="closing_history_difference"> · Differenz %1$s</string>
+    <string name="closing_load_failed">Der Tag konnte nicht geladen werden: %1$s</string>
+    <string name="payment_not_saved_title">Zahlung erledigt, noch nicht gespeichert</string>
+    <string name="payment_not_saved_message">Das Geld ist kassiert und der Beleg ausgestellt, aber Ordrino konnte die Zahlung nicht speichern (%1$s). NICHT noch einmal kassieren: Ordrino versucht es selbst weiter und nimmt die Positionen von der Rechnung, sobald die Verbindung wieder da ist.</string>
+    <string name="payment_saved_now">Die Zahlung ist jetzt gespeichert.</string>
 </resources>

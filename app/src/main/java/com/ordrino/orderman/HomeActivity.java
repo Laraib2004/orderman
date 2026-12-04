@@ -85,7 +85,7 @@ public class HomeActivity extends AppCompatActivity {
         }
     }
 
-    private void addTile(@DrawableRes int icon, @StringRes int title, @StringRes int subtitle, Runnable action) {
+    private View addTile(@DrawableRes int icon, @StringRes int title, @StringRes int subtitle, Runnable action) {
         LinearLayout tiles = findViewById(R.id.tiles);
         View tile = LayoutInflater.from(this).inflate(R.layout.item_home_tile, tiles, false);
         ((ImageView) tile.findViewById(R.id.tile_icon)).setImageResource(icon);
@@ -93,6 +93,34 @@ public class HomeActivity extends AppCompatActivity {
         ((TextView) tile.findViewById(R.id.tile_subtitle)).setText(subtitle);
         tile.setOnClickListener(v -> action.run());
         tiles.addView(tile);
+        return tile;
+    }
+
+    /**
+     * Restaurants with their own Epson fiscal printer close the day in Ordrino. The tile warns
+     * when sales from before today are still not closed (yesterday's closing was forgotten).
+     */
+    private void addClosingTile() {
+        View tile = addTile(R.drawable.ic_receipt, R.string.tile_closing, R.string.tile_closing_subtitle,
+                () -> open(DailyClosingActivity.class));
+        java.util.Calendar today = java.util.Calendar.getInstance();
+        today.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        today.set(java.util.Calendar.MINUTE, 0);
+        today.set(java.util.Calendar.SECOND, 0);
+        today.set(java.util.Calendar.MILLISECOND, 0);
+        FirebaseFirestore.getInstance().collection("restaurants").document(restaurantId).collection("sales")
+                .whereEqualTo(Sale.CLOSURE, null).get().addOnSuccessListener(sales -> {
+                    java.util.Date oldest = null;
+                    for (com.google.firebase.firestore.DocumentSnapshot sale : sales) {
+                        java.util.Date when = sale.getDate(Sale.CREATED_AT);
+                        if (when != null && (oldest == null || when.before(oldest))) oldest = when;
+                    }
+                    if (oldest == null || !oldest.before(today.getTime())) return;
+                    TextView subtitle = tile.findViewById(R.id.tile_subtitle);
+                    subtitle.setText(getString(R.string.tile_closing_overdue,
+                            java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(oldest)));
+                    subtitle.setTextColor(getColor(R.color.danger));
+                });
     }
 
     private void openTables(String mode) {
@@ -138,6 +166,7 @@ public class HomeActivity extends AppCompatActivity {
             if (restaurantName != null && !restaurantName.trim().isEmpty()) {
                 ((TextView) findViewById(R.id.text_restaurant_and_role)).setText(restaurantName.trim() + " · " + roleLabel());
             }
+            if ("admin".equals(role) && PaymentSettings.from(doc).printsOnEpson()) addClosingTile();
         });
     }
 

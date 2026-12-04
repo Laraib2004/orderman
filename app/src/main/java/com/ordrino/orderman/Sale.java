@@ -1,0 +1,136 @@
+package com.ordrino.orderman;
+
+import com.google.firebase.firestore.FieldValue;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * One paid bill (or part of one) in restaurants/{id}/sales. It is written in the same transaction
+ * that takes the items off the table, so no payment exists without its entry. The daily closing
+ * counts every entry not closed yet ({@link #CLOSURE} still null) and then marks it with the
+ * closing, so a payment is never left out or counted twice.
+ */
+final class Sale {
+
+    // Field names in Firestore
+    static final String CREATED_AT = "created_at";
+    static final String TABLE = "table";
+    static final String STAFF = "staff_uid";
+    static final String METHOD = "method";
+    static final String VIA = "via";
+    static final String ITEMS_CENTS = "items_cents";
+    static final String TIP_CENTS = "tip_cents";
+    static final String TOTAL_CENTS = "total_cents";
+    static final String RECEIPT = "receipt";
+    static final String RECEIPT_CONFIRMED = "receipt_confirmed_by_printer";
+    static final String EPSON_NUMBER = "epson_number";
+    static final String EPSON_Z = "epson_z";
+    static final String EPSON_SERIAL = "epson_serial";
+    static final String CLOSURE = "closure_id";
+
+    // How it was paid
+    static final String CASH = "cash";
+    static final String CARD = "card";
+    /** Paid on the restaurant's own till (e.g. DISH): Ordrino doesn't know cash or card. */
+    static final String ON_REGISTER = "register";
+
+    // Where the receipt came from
+    static final String RECEIPT_EPSON = "epson";
+    static final String RECEIPT_ACUBE = "acube";
+    static final String RECEIPT_REGISTER = "register";
+
+    /** The entry's document id, fixed up front: saving it again after a lost answer finds it done. */
+    final String id;
+    private final String method;
+    private final String via;
+    private final double tip;
+    private final String receipt;
+    private final boolean confirmedByPrinter;
+    private final Map<String, String> printerInfo;
+
+    private Sale(String id, String method, String via, double tip, String receipt, boolean confirmedByPrinter,
+                 Map<String, String> printerInfo) {
+        this.id = id;
+        this.method = method;
+        this.via = via;
+        this.tip = tip;
+        this.receipt = receipt;
+        this.confirmedByPrinter = confirmedByPrinter;
+        this.printerInfo = printerInfo;
+    }
+
+    /** Receipt printed on the restaurant's Epson; {@code printerInfo} null when staff confirmed it by hand. */
+    static Sale epson(boolean card, String via, double tip, Map<String, String> printerInfo) {
+        return new Sale(newId(), card ? CARD : CASH, card ? via : null, tip, RECEIPT_EPSON, printerInfo != null, printerInfo);
+    }
+
+    /** Digital receipt from A-Cube. */
+    static Sale acube(boolean card, String via, double tip) {
+        return new Sale(newId(), card ? CARD : CASH, card ? via : null, tip, RECEIPT_ACUBE, true, null);
+    }
+
+    /** Paid and receipted on the restaurant's own register. */
+    static Sale onRegister() {
+        return new Sale(newId(), ON_REGISTER, null, 0, RECEIPT_REGISTER, true, null);
+    }
+
+    private static String newId() {
+        return java.util.UUID.randomUUID().toString().replace("-", "");
+    }
+
+    // ---- Kept on the phone while it can't be saved (see PendingPayments) ----
+
+    JSONObject toJson() throws JSONException {
+        JSONObject json = new JSONObject();
+        json.put("id", id);
+        json.put("method", method);
+        json.put("via", via);
+        json.put("tip", tip);
+        json.put("receipt", receipt);
+        json.put("confirmed", confirmedByPrinter);
+        if (printerInfo != null) json.put("printer", new JSONObject(printerInfo));
+        return json;
+    }
+
+    static Sale fromJson(JSONObject json) throws JSONException {
+        Map<String, String> printer = null;
+        JSONObject stored = json.optJSONObject("printer");
+        if (stored != null) {
+            printer = new HashMap<>();
+            for (java.util.Iterator<String> keys = stored.keys(); keys.hasNext(); ) {
+                String key = keys.next();
+                printer.put(key, stored.getString(key));
+            }
+        }
+        return new Sale(json.getString("id"), json.getString("method"),
+                json.isNull("via") ? null : json.optString("via", null), json.getDouble("tip"),
+                json.getString("receipt"), json.getBoolean("confirmed"), printer);
+    }
+
+    Map<String, Object> toMap(double itemsTotal, int tableNumber, String staffUid) {
+        long itemsCents = Money.toCents(itemsTotal);
+        long tipCents = Money.toCents(tip);
+        Map<String, Object> data = new HashMap<>();
+        data.put(CREATED_AT, FieldValue.serverTimestamp());
+        data.put(TABLE, tableNumber);
+        data.put(STAFF, staffUid);
+        data.put(METHOD, method);
+        data.put(VIA, via);
+        data.put(ITEMS_CENTS, itemsCents);
+        data.put(TIP_CENTS, tipCents);
+        data.put(TOTAL_CENTS, itemsCents + tipCents);
+        data.put(RECEIPT, receipt);
+        data.put(RECEIPT_CONFIRMED, confirmedByPrinter);
+        if (printerInfo != null) {
+            data.put(EPSON_NUMBER, printerInfo.get("fiscalReceiptNumber"));
+            data.put(EPSON_Z, printerInfo.get("zRepNumber"));
+            data.put(EPSON_SERIAL, printerInfo.get("serialNumber"));
+        }
+        data.put(CLOSURE, null);
+        return data;
+    }
+}

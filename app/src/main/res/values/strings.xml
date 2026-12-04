@@ -553,4 +553,61 @@ Password: %2$s</string>
     <string name="pos_link_copy">Copy</string>
     <string name="pos_link_copied">Copied.</string>
     <string name="pos_link_failed">Could not load the details: %1$s</string>
+    <!-- Daily closing (DailyClosingActivity) -->
+    <string name="title_closing">Daily closing</string>
+    <string name="tile_closing">Daily closing</string>
+    <string name="tile_closing_subtitle">Close the day on the fiscal printer</string>
+    <string name="tile_closing_overdue">Not closed since %1$s: close the day now</string>
+    <string name="closing_hint">The closing ends the fiscal day on your Epson printer and sends it to the Agenzia delle Entrate. Do it once a day, after the last bill.</string>
+    <string name="closing_not_epson">The daily closing is only needed with your own Epson fiscal printer. A-Cube and your own register close the day by themselves.</string>
+    <string name="closing_totals_title">Since the last closing</string>
+    <string name="closing_line_payments">Payments: %1$d</string>
+    <string name="closing_line_cash">Cash: %1$s</string>
+    <string name="closing_line_card">Card: %1$s</string>
+    <string name="closing_line_card_via">   %1$s: %2$s</string>
+    <string name="closing_line_register">Paid on your own register: %1$s</string>
+    <string name="closing_line_tips">Tips (included): %1$s</string>
+    <string name="closing_line_total">Total: %1$s</string>
+    <string name="closing_line_printer">Receipts on the Epson printer: %1$d · %2$s</string>
+    <string name="via_stripe">Tap to Pay</string>
+    <string name="via_sumup">SumUp</string>
+    <string name="via_nexi">Nexi</string>
+    <string name="via_own_terminal">Own terminal</string>
+    <string name="via_other">Other</string>
+    <string name="closing_warn_open">Bills still open: table %1$s. Close them first, otherwise they count for tomorrow.</string>
+    <string name="closing_warn_unconfirmed">%1$d receipt(s) were confirmed by staff, not by the printer (table %2$s). Check on the printer\'s paper that they were really printed.</string>
+    <string name="closing_reading">Print reading (X)</string>
+    <string name="closing_reading_running">Printing the reading…</string>
+    <string name="closing_reading_done">Reading printed. Nothing was closed.</string>
+    <string name="closing_reading_failed_title">Reading not printed</string>
+    <string name="closing_close">Close the day (Z)</string>
+    <string name="closing_confirm_title">Close the day?</string>
+    <string name="closing_confirm_message">The printer closes the fiscal day and sends it to the Agenzia delle Entrate. This cannot be undone.</string>
+    <string name="closing_running">Closing… this can take up to a minute.</string>
+    <string name="closing_saving">Saving the closing…</string>
+    <string name="closing_no_answer_title">Did the closing print?</string>
+    <string name="closing_no_answer_message">The printer did not answer in time. The closing MAY have happened: check the printer\'s paper.</string>
+    <string name="closing_it_printed">It printed</string>
+    <string name="closing_nothing_printed">Nothing printed: try again</string>
+    <string name="closing_failed_title">Day not closed</string>
+    <string name="closing_done_title">Day closed</string>
+    <string name="closing_done_match">Closing no. %1$s.
+Printer: %2$s · Ordrino: %3$s ✓</string>
+    <string name="closing_done_difference">Closing no. %1$s.
+Printer: %2$s · Ordrino: %3$s
+Difference: %4$s. Usually receipts or voids made directly on the printer.</string>
+    <string name="closing_done_unknown">Closing no. %1$s saved. The printer did not report its total: compare the paper closing with Ordrino\'s %2$s.</string>
+    <string name="closing_not_saved_title">Closing not saved</string>
+    <string name="closing_save_failed">The day is closed on the printer, but Ordrino could not save it: %1$s</string>
+    <string name="closing_save_pending">The last closing was done on the printer but not saved in Ordrino yet.</string>
+    <string name="closing_save_again">Save now</string>
+    <string name="later">Later</string>
+    <string name="closing_history_title">Last closings</string>
+    <string name="closing_history_none">No closings yet.</string>
+    <string name="closing_history_line">%1$s · no. %2$s · %3$s</string>
+    <string name="closing_history_difference"> · difference %1$s</string>
+    <string name="closing_load_failed">Could not load the day: %1$s</string>
+    <string name="payment_not_saved_title">Payment done, not saved yet</string>
+    <string name="payment_not_saved_message">The money is taken and the receipt is issued, but Ordrino could not save it (%1$s). Do NOT take the payment again: Ordrino keeps trying by itself and takes the items off the bill as soon as the connection is back.</string>
+    <string name="payment_saved_now">The payment is saved now.</string>
 </resources>

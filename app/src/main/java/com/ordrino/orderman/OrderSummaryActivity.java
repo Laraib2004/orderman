@@ -28,6 +28,8 @@ import android.widget.Toast;
 
 import com.firebase.ui.firestore.FirestoreRecyclerOptions;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -55,6 +57,8 @@ public class OrderSummaryActivity extends BaseActivity {
     public static final String EXTRA_OPERATION_ID = "EXTRA_OPERATION_ID";
     // The card payment in progress; its operation id is kept until it is settled
     private String cardPaymentFingerprint;
+    // Its tip, for the payments log once the card screen reports back
+    private double cardPaymentTip;
     private FirebaseFirestore db = FirebaseFirestore.getInstance();
     private CollectionReference itemsOrderedRef;
     private DocumentReference tableDocRef;
@@ -106,8 +110,13 @@ public class OrderSummaryActivity extends BaseActivity {
                                 itemsToFinalizeQuantities.put(item.getId(), item.getQuantity());
                             }
 
-                            // *** CALL THE UPDATED FINALIZATION METHOD ***
-                            finalizeSelectedItemsPayment(itemsToFinalizeQuantities);
+                            if (this.paymentSettings.printsOnEpson()) {
+                                // The card is charged; the receipt comes from the restaurant's printer
+                                printOnEpson(paidItemsList, cardPaymentTip, true, "stripe");
+                            } else {
+                                finalizeSelectedItemsPayment(itemsToFinalizeQuantities,
+                                        Sale.acube(true, "stripe", cardPaymentTip));
+                            }
 
                         } else {
                             Toast.makeText(this, getString(R.string.bill_no_items_returned), Toast.LENGTH_LONG).show();
@@ -149,6 +158,7 @@ public class OrderSummaryActivity extends BaseActivity {
 
             setTitle(getString(R.string.title_bill) + " · " + getString(R.string.table_number, tableNumber));
             updateSummaryTableInfoDisplay();
+            saveWaitingPayments();
 
         } else {
             Toast.makeText(this, R.string.open_table_again, Toast.LENGTH_LONG).show();
@@ -606,9 +616,9 @@ public class OrderSummaryActivity extends BaseActivity {
                     else if (isCard)
                         proceedToCardPayment(itemsToPay, grandTotal, subTotal, tipAmount);
                     else if (paymentSettings.printsOnEpson())
-                        printOnEpson(itemsToPay, tipAmount, false);
+                        printOnEpson(itemsToPay, tipAmount, false, null);
                     else
-                        proceedToCashPayment(itemsToPay, grandTotal, subTotal, tipAmount, "cash");
+                        proceedToCashPayment(itemsToPay, grandTotal, subTotal, tipAmount, "cash", null);
                 })
                 .setNegativeButton(R.string.cancel, (dialog, which) -> {
                     hideProgressBar();
@@ -640,7 +650,7 @@ public class OrderSummaryActivity extends BaseActivity {
                 .setMessage(R.string.pay_register_message)
                 .setPositiveButton(R.string.pay_register, (d, w) -> {
                     Toast.makeText(this, R.string.pay_register_done, Toast.LENGTH_SHORT).show();
-                    finalizeSelectedItemsPayment(itemsToPay);
+                    finalizeSelectedItemsPayment(itemsToPay, Sale.onRegister());
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
@@ -655,8 +665,8 @@ public class OrderSummaryActivity extends BaseActivity {
                     @Override
                     public void onPaid() {
                         PaymentOperation.settled(OrderSummaryActivity.this, fingerprint);
-                        if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true);
-                        else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card");
+                        if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true, "sumup");
+                        else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card", "sumup");
                     }
 
                     @Override
@@ -678,8 +688,8 @@ public class OrderSummaryActivity extends BaseActivity {
         NexiPayment.start(this, paymentSettings, grandTotal, new NexiPayment.Callback() {
             @Override
             public void onPaid() {
-                if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true);
-                else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card");
+                if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true, "nexi");
+                else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card", "nexi");
             }
 
             @Override
@@ -701,8 +711,8 @@ public class OrderSummaryActivity extends BaseActivity {
                 .setMessage(getString(R.string.own_terminal_steps, grandTotal))
                 .setCancelable(false)
                 .setPositiveButton(R.string.own_terminal_approved, (d, w) -> {
-                    if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true);
-                    else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card");
+                    if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true, "own_terminal");
+                    else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card", "own_terminal");
                 })
                 .setNegativeButton(R.string.own_terminal_failed, null)
                 .show();
@@ -712,7 +722,7 @@ public class OrderSummaryActivity extends BaseActivity {
      * Prints the fiscal receipt on the restaurant's Epson printer (no A-Cube). The items are
      * only marked as paid once the printer confirms, or when staff say they handled it by hand.
      */
-    private void printOnEpson(ArrayList<OrderItem> items, double tipAmount, boolean card) {
+    private void printOnEpson(ArrayList<OrderItem> items, double tipAmount, boolean card, String via) {
         showProgressBar();
         CollectionReference menu = restaurantDocRef.collection("menuItems");
         new Thread(() -> {
@@ -731,7 +741,7 @@ public class OrderSummaryActivity extends BaseActivity {
             } catch (Exception e) {
                 result = null;
                 final String reason = EpsonFiscalPrinter.describe(this, e);
-                runOnUiThread(() -> epsonFailed(items, tipAmount, card, reason));
+                runOnUiThread(() -> epsonFailed(items, tipAmount, card, via, reason));
                 return;
             }
             final EpsonFiscalPrinter.Result printed = result;
@@ -739,24 +749,27 @@ public class OrderSummaryActivity extends BaseActivity {
                 if (printed.success) {
                     hideProgressBar();
                     Toast.makeText(this, R.string.epson_paid_printing, Toast.LENGTH_LONG).show();
-                    finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items));
+                    finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items),
+                            Sale.epson(card, via, tipAmount, printed.info));
                 } else {
-                    epsonFailed(items, tipAmount, card, printed.message(this));
+                    epsonFailed(items, tipAmount, card, via, printed.message(this));
                 }
             });
         }).start();
     }
 
-    private void epsonFailed(ArrayList<OrderItem> items, double tipAmount, boolean card, String reason) {
+    private void epsonFailed(ArrayList<OrderItem> items, double tipAmount, boolean card, String via, String reason) {
         hideProgressBar();
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.epson_check_title)
                 .setMessage(getString(R.string.epson_check_message, reason))
                 .setCancelable(false)
-                .setPositiveButton(R.string.epson_print_again, (d, w) -> printOnEpson(items, tipAmount, card))
-                // Paper came out, or the money is taken and staff print it on the till by hand
+                .setPositiveButton(R.string.epson_print_again, (d, w) -> printOnEpson(items, tipAmount, card, via))
+                // Paper came out, or the money is taken and staff print it on the till by hand.
+                // The daily closing lists these, since the printer never confirmed them.
                 .setNeutralButton(R.string.epson_it_printed, (d, w) ->
-                        finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items)))
+                        finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items),
+                                Sale.epson(card, via, tipAmount, null)))
                 .setNegativeButton(R.string.not_paid, null)
                 .show();
     }
@@ -766,9 +779,11 @@ public class OrderSummaryActivity extends BaseActivity {
             double grandTotal,
             double subTotal,
             double tipAmount,
-            String paymentMethod) {
+            String paymentMethod,
+            String via) {
 
         showProgressBar();
+        Sale sale = Sale.acube("card".equals(paymentMethod), via, tipAmount);
         Log.d(TAG, "Proceeding to Cash Payment. Grand Total: €" + String.format("%.2f", grandTotal) +
                 ", SubTotal: €" + String.format("%.2f", subTotal) +
                 ", Tip: €" + String.format("%.2f", tipAmount));
@@ -811,7 +826,7 @@ public class OrderSummaryActivity extends BaseActivity {
                                                 .setMessage(getString(R.string.no_receipt_message, fiscalError))
                                                 .setCancelable(false)
                                                 .setPositiveButton(R.string.ok, (d, w) ->
-                                                        finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(selectedItemsList)))
+                                                        finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(selectedItemsList), sale))
                                                 .show();
                                         return;
                                     }
@@ -845,7 +860,7 @@ public class OrderSummaryActivity extends BaseActivity {
                                     // Use the original itemsToPayQuantities map to finalize the payment
                                     // NOTE: You need to retrieve this map or ensure the selection is correct before calling this method.
                                     // Assuming you can correctly finalize the items paid after a successful cash transaction:
-                                    finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(selectedItemsList));
+                                    finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(selectedItemsList), sale);
                                 }
 
                                 @Override
@@ -857,7 +872,7 @@ public class OrderSummaryActivity extends BaseActivity {
                                             .setTitle(R.string.payment_not_confirmed)
                                             .setMessage(getString(R.string.payment_retry_no_double_receipt, e.getMessage()))
                                             .setPositiveButton(R.string.try_again, (d, w) ->
-                                                    proceedToCashPayment(selectedItemsList, grandTotal, subTotal, tipAmount, paymentMethod))
+                                                    proceedToCashPayment(selectedItemsList, grandTotal, subTotal, tipAmount, paymentMethod, via))
                                             .setNegativeButton(R.string.cancel, null)
                                             .show();
                                 }
@@ -895,6 +910,7 @@ public class OrderSummaryActivity extends BaseActivity {
         discoverIntent.putExtra(EXTRA_TABLE_NUMBER, tableNumber);
         discoverIntent.putExtra(EXTRA_BACKEND_URL, backendUrl);
         cardPaymentFingerprint = PaymentOperation.fingerprint(tableId, selectedItemsList, subTotal, tipAmount, "stripe");
+        cardPaymentTip = tipAmount;
         discoverIntent.putExtra(EXTRA_OPERATION_ID, PaymentOperation.idFor(this, cardPaymentFingerprint));
 
         cardPaymentLauncher.launch(discoverIntent);
@@ -1110,13 +1126,17 @@ public class OrderSummaryActivity extends BaseActivity {
     // OrderSummaryActivity.java
 
     // RENAME and UPDATE this method to handle QUANTITY map
-    private void finalizeSelectedItemsPayment(Map<String, Integer> itemsToPayQuantities) {
+    private void finalizeSelectedItemsPayment(Map<String, Integer> itemsToPayQuantities, Sale sale) {
         showProgressBar();
+        DocumentReference saleRef = restaurantDocRef.collection("sales").document(sale.id);
 
         // Use transaction for safe concurrent quantity update
         db.runTransaction(transaction -> {
 
             // --- PHASE 1: READS AND CALCULATION ---
+
+            // 0. Saved already (the answer got lost the first time): nothing more to take off the bill
+            if (transaction.get(saleRef).exists()) return null;
 
             // 1. Read the Table document (First Read)
             DocumentSnapshot tableSnapshot = transaction.get(tableDocRef);
@@ -1189,11 +1209,18 @@ public class OrderSummaryActivity extends BaseActivity {
             tableUpdates.put("totalPrice", newTotal);
             transaction.update(tableDocRef, tableUpdates);
 
+            // The payments log for the daily closing, in the same transaction: no payment without it
+            FirebaseUser staff = FirebaseAuth.getInstance().getCurrentUser();
+            transaction.set(saleRef, sale.toMap(Money.round(paidTotal), tableNumber, staff != null ? staff.getUid() : null));
+
             // Return the total amount paid and what is left on the table
             return new double[]{Money.round(paidTotal), newTotal};
 
         }).addOnSuccessListener(result -> {
+            PendingPayments.done(this, sale.id);
+            stopSavingAgain(sale.id);
             hideProgressBar();
+            if (result == null) return; // saved by an earlier attempt
             currentTableTotalPrice = result[1];
             orderSummaryAdapter.getItemsToPay().clear();
             orderSummaryAdapter.notifyDataSetChanged();
@@ -1208,11 +1235,63 @@ public class OrderSummaryActivity extends BaseActivity {
                 finish();
             }
         }).addOnFailureListener(e -> {
-            // ... (Failure logic remains the same)
             hideProgressBar();
             AppLog.e(TAG, "Finalize payment transaction failed: ", e);
-            Toast.makeText(OrderSummaryActivity.this, getString(R.string.payment_finalize_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+            // The money is taken and the receipt issued: this payment must not be lost or taken
+            // again. Keep it on the phone and save it as soon as the connection is back.
+            PendingPayments.keep(this, tableId, itemsToPayQuantities, sale);
+            saveAgainLater(itemsToPayQuantities, sale, e);
         });
+    }
+
+    // ---- Payments done but not saved yet (see PendingPayments) ----
+
+    private static final long SAVE_AGAIN_MS = 10_000;
+    private final android.os.Handler saveAgainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Map<String, Runnable> savingAgain = new HashMap<>();
+    private AlertDialog notSavedDialog;
+
+    /** Tells staff not to take the money again and keeps trying to save the payment. */
+    private void saveAgainLater(Map<String, Integer> items, Sale sale, Exception e) {
+        if (isFinishing() || isDestroyed()) return;
+        if (notSavedDialog == null || !notSavedDialog.isShowing()) {
+            notSavedDialog = new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.payment_not_saved_title)
+                    .setMessage(getString(R.string.payment_not_saved_message, e.getMessage()))
+                    .setCancelable(false)
+                    .setPositiveButton(R.string.try_again, (d, w) -> finalizeSelectedItemsPayment(items, sale))
+                    .setNegativeButton(R.string.later, null)
+                    .show();
+        }
+        stopSavingAgain(sale.id);
+        Runnable retry = () -> {
+            savingAgain.remove(sale.id);
+            finalizeSelectedItemsPayment(items, sale);
+        };
+        savingAgain.put(sale.id, retry);
+        saveAgainHandler.postDelayed(retry, SAVE_AGAIN_MS);
+    }
+
+    private void stopSavingAgain(String saleId) {
+        Runnable retry = savingAgain.remove(saleId);
+        if (retry != null) saveAgainHandler.removeCallbacks(retry);
+        if (savingAgain.isEmpty() && notSavedDialog != null && notSavedDialog.isShowing()) {
+            notSavedDialog.dismiss();
+            Toast.makeText(this, R.string.payment_saved_now, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Payments of this table still waiting on this phone: save them first. */
+    private void saveWaitingPayments() {
+        for (PendingPayments.Pending pending : PendingPayments.forTable(this, tableId)) {
+            finalizeSelectedItemsPayment(pending.items, pending.sale);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        saveAgainHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     /**
