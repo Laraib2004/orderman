@@ -75,6 +75,21 @@ public class Order {
     public void setStation(String station) {
         this.station = station;
     }
+
+    // When the print hub printed the ticket on its station's printer; null = still to print
+    // (tickets from older app versions don't have the field and are never printed)
+    private Date printedAt;
+
+    @com.google.firebase.firestore.PropertyName("printed_at")
+    public Date getPrintedAt() {
+        return printedAt;
+    }
+
+    @com.google.firebase.firestore.PropertyName("printed_at")
+    public void setPrintedAt(Date printedAt) {
+        this.printedAt = printedAt;
+    }
+
     @com.google.firebase.firestore.Exclude
     public DocumentReference getDocumentReference() {
         return documentReference;

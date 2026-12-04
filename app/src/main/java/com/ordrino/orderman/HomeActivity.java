@@ -166,11 +166,56 @@ public class HomeActivity extends AppCompatActivity {
             if (restaurantName != null && !restaurantName.trim().isEmpty()) {
                 ((TextView) findViewById(R.id.text_restaurant_and_role)).setText(restaurantName.trim() + " · " + roleLabel());
             }
-            if ("admin".equals(role) && PaymentSettings.from(doc).printsOnEpson()) addClosingTile();
+            PaymentSettings settings = PaymentSettings.from(doc);
+            if ("admin".equals(role) && settings.printsOnEpson()) addClosingTile();
+            showPrinterButtons(settings);
         });
     }
 
+    /**
+     * Two choices that belong to this device: which fiscal printer it prints receipts on (only
+     * when there are several) and whether it prints the order tickets (only when stations have printers).
+     */
+    private void showPrinterButtons(PaymentSettings settings) {
+        TextView receiptPrinter = findViewById(R.id.button_receipt_printer);
+        boolean takesPayments = "admin".equals(role) || "waiter".equals(role);
+        if (takesPayments && settings.printsOnEpson() && settings.fiscalPrinters.size() > 1) {
+            Printers.Fiscal chosen = Printers.chosen(this, restaurantId, settings.fiscalPrinters);
+            receiptPrinter.setText(chosen != null
+                    ? getString(R.string.printer_this_phone, Printers.label(chosen))
+                    : getString(R.string.printer_this_phone_none));
+            receiptPrinter.setOnClickListener(v -> Printers.ask(this, restaurantId, settings.fiscalPrinters,
+                    printer -> receiptPrinter.setText(getString(R.string.printer_this_phone, Printers.label(printer)))));
+            receiptPrinter.setVisibility(View.VISIBLE);
+        }
+
+        TextView hub = findViewById(R.id.button_print_hub);
+        if (settings.stationPrinters.isEmpty()) {
+            hub.setVisibility(View.GONE);
+        } else {
+            hub.setText(Printers.isPrintHub(this, restaurantId) ? R.string.print_hub_on : R.string.print_hub_off);
+            hub.setOnClickListener(v -> askPrintHub(hub));
+            hub.setVisibility(View.VISIBLE);
+        }
+        PrintHub.update(this, restaurantId);
+    }
+
+    private void askPrintHub(TextView hub) {
+        boolean on = Printers.isPrintHub(this, restaurantId);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(on ? R.string.print_hub_stop_title : R.string.print_hub_start_title)
+                .setMessage(on ? R.string.print_hub_stop_message : R.string.print_hub_start_message)
+                .setPositiveButton(on ? R.string.print_hub_stop : R.string.print_hub_start, (d, w) -> {
+                    Printers.setPrintHub(this, restaurantId, !on);
+                    hub.setText(!on ? R.string.print_hub_on : R.string.print_hub_off);
+                    PrintHub.update(this, restaurantId);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
     private void signOut() {
+        PrintHub.stop();
         FirebaseAuth.getInstance().signOut();
         Intent intent = new Intent(this, LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);

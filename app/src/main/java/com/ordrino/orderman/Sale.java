@@ -30,6 +30,8 @@ final class Sale {
     static final String EPSON_NUMBER = "epson_number";
     static final String EPSON_Z = "epson_z";
     static final String EPSON_SERIAL = "epson_serial";
+    /** Which of the restaurant's fiscal printers (Printers.Fiscal.id) printed the receipt */
+    static final String PRINTER = "printer_id";
     static final String CLOSURE = "closure_id";
 
     // How it was paid
@@ -53,9 +55,11 @@ final class Sale {
     private final String receipt;
     private final boolean confirmedByPrinter;
     private final Map<String, String> printerInfo;
+    private final String printerId;
 
     private Sale(String id, String method, String via, double items, double tip, String receipt,
-                 boolean confirmedByPrinter, Map<String, String> printerInfo) {
+                 boolean confirmedByPrinter, Map<String, String> printerInfo, String printerId) {
+        this.printerId = printerId;
         this.id = id;
         this.method = method;
         this.via = via;
@@ -67,19 +71,19 @@ final class Sale {
     }
 
     /** Receipt printed on the restaurant's Epson; {@code printerInfo} null when staff confirmed it by hand. */
-    static Sale epson(boolean card, String via, double items, double tip, Map<String, String> printerInfo) {
+    static Sale epson(String printerId, boolean card, String via, double items, double tip, Map<String, String> printerInfo) {
         return new Sale(newId(), card ? CARD : CASH, card ? via : null, items, tip, RECEIPT_EPSON,
-                printerInfo != null, printerInfo);
+                printerInfo != null, printerInfo, printerId);
     }
 
     /** Digital receipt from A-Cube. */
     static Sale acube(boolean card, String via, double items, double tip) {
-        return new Sale(newId(), card ? CARD : CASH, card ? via : null, items, tip, RECEIPT_ACUBE, true, null);
+        return new Sale(newId(), card ? CARD : CASH, card ? via : null, items, tip, RECEIPT_ACUBE, true, null, null);
     }
 
     /** Paid and receipted on the restaurant's own register. */
     static Sale onRegister(double items) {
-        return new Sale(newId(), ON_REGISTER, null, items, 0, RECEIPT_REGISTER, true, null);
+        return new Sale(newId(), ON_REGISTER, null, items, 0, RECEIPT_REGISTER, true, null, null);
     }
 
     /** The items' total, as charged. */
@@ -109,6 +113,7 @@ final class Sale {
         json.put("receipt", receipt);
         json.put("confirmed", confirmedByPrinter);
         if (printerInfo != null) json.put("printer", new JSONObject(printerInfo));
+        json.put("printer_id", printerId);
         return json;
     }
 
@@ -124,7 +129,8 @@ final class Sale {
         }
         return new Sale(json.getString("id"), json.getString("method"),
                 json.isNull("via") ? null : json.optString("via", null), json.getDouble("items"), json.getDouble("tip"),
-                json.getString("receipt"), json.getBoolean("confirmed"), printer);
+                json.getString("receipt"), json.getBoolean("confirmed"), printer,
+                json.isNull("printer_id") ? null : json.optString("printer_id", null));
     }
 
     Map<String, Object> toMap(int tableNumber, String staffUid) {
@@ -146,6 +152,7 @@ final class Sale {
             data.put(EPSON_Z, printerInfo.get("zRepNumber"));
             data.put(EPSON_SERIAL, printerInfo.get("serialNumber"));
         }
+        if (printerId != null) data.put(PRINTER, printerId);
         data.put(CLOSURE, null);
         return data;
     }

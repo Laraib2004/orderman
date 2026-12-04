@@ -559,4 +559,29 @@ Differenz: %4$s. Meist Belege oder Stornos direkt am Drucker.</string>
     <string name="payment_not_saved_message">Das Geld ist kassiert und der Beleg ausgestellt, aber Ordrino konnte die Zahlung nicht speichern (%1$s). NICHT noch einmal kassieren: Ordrino versucht es selbst weiter und nimmt die Positionen von der Rechnung, sobald die Verbindung wieder da ist.</string>
     <string name="payment_saved_now">Die Zahlung ist jetzt gespeichert.</string>
     <string name="payment_waiting_internet">keine Internetverbindung</string>
+    <!-- Several fiscal printers, ticket printers, print hub (Printers, PrintHub) -->
+    <string name="printer_choose_title">An welchem Fiskaldrucker ist dieses Handy?</string>
+    <string name="printer_this_phone">Belege drucken auf: %1$s</string>
+    <string name="printer_this_phone_none">Fiskaldrucker für dieses Handy wählen</string>
+    <string name="printer_name_hint">Name, z. B. Kasse 1</string>
+    <string name="printer_remove">Entfernen</string>
+    <string name="fiscal_printers_help">Jeder RT-Fiskaldrucker ist eine eigene Kasse. Die Adresse steht in den Netzwerkeinstellungen des Druckers; im Router eine feste Adresse vergeben. Jedes Handy wählt einmal, auf welchem Drucker es druckt.</string>
+    <string name="fiscal_printer_add">Fiskaldrucker hinzufügen</string>
+    <string name="fiscal_printer_missing">Mindestens die Adresse eines Fiskaldruckers eingeben.</string>
+    <string name="station_printers_title">Bondrucker</string>
+    <string name="station_printers_help">Optional: ein Epson-Bondrucker pro Station (z. B. TM-m30) druckt jede neue Bestellung. Ein Gerät druckt für alle: auf dem Startbildschirm dieses Geräts einschalten. Die Bildschirme funktionieren weiter wie bisher.</string>
+    <string name="ticket_printer_test">Testbon drucken</string>
+    <string name="ticket_print_table">TISCH %1$d</string>
+    <string name="ticket_print_failed">%1$s-Bon nicht gedruckt: %2$s. Neuer Versuch gleich.</string>
+    <string name="print_hub_on">Bons werden von diesem Gerät gedruckt: an</string>
+    <string name="print_hub_off">Bons werden von diesem Gerät gedruckt: aus</string>
+    <string name="print_hub_start_title">Bons von diesem Gerät drucken?</string>
+    <string name="print_hub_start_message">Solange Ordrino hier offen ist, wird jede neue Bestellung an ihrer Station gedruckt. Nur auf EINEM Gerät einschalten, z. B. dem Tablet an der Theke, und im WLAN des Restaurants lassen.</string>
+    <string name="print_hub_start">Hier drucken</string>
+    <string name="print_hub_stop_title">Bons hier nicht mehr drucken?</string>
+    <string name="print_hub_stop_message">Neue Bestellungen erscheinen dann nur auf den Bildschirmen, außer ein anderes Gerät druckt sie.</string>
+    <string name="print_hub_stop">Nicht mehr drucken</string>
+    <string name="closing_printer_title">%1$s · seit dem letzten Abschluss</string>
+    <string name="closing_confirm_printer">Drucker: %1$s</string>
+    <string name="ticket_printer_test_ok">Der Drucker hat geantwortet und einen Testbon gedruckt. Die Bons werden auf ihm gedruckt.</string>
 </resources>

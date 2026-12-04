@@ -559,4 +559,29 @@ Differenza: %4$s. Di solito scontrini o storni fatti direttamente sulla stampant
     <string name="payment_not_saved_message">Il denaro è incassato e lo scontrino emesso, ma Ordrino non è riuscito a salvare il pagamento (%1$s). NON incassare di nuovo: Ordrino riprova da solo e toglie le voci dal conto appena torna la connessione.</string>
     <string name="payment_saved_now">Il pagamento ora è salvato.</string>
     <string name="payment_waiting_internet">nessuna connessione a internet</string>
+    <!-- Several fiscal printers, ticket printers, print hub (Printers, PrintHub) -->
+    <string name="printer_choose_title">A quale stampante fiscale è questo telefono?</string>
+    <string name="printer_this_phone">Gli scontrini si stampano su: %1$s</string>
+    <string name="printer_this_phone_none">Scegli la stampante fiscale di questo telefono</string>
+    <string name="printer_name_hint">Nome, es. Cassa 1</string>
+    <string name="printer_remove">Rimuovi</string>
+    <string name="fiscal_printers_help">Ogni stampante fiscale RT è una cassa a sé. L\'indirizzo è nelle impostazioni di rete della stampante; assegnale un indirizzo fisso nel router. Ogni telefono sceglie una volta su quale stampante stampare.</string>
+    <string name="fiscal_printer_add">Aggiungi una stampante fiscale</string>
+    <string name="fiscal_printer_missing">Inserisci l\'indirizzo di almeno una stampante fiscale.</string>
+    <string name="station_printers_title">Stampanti comande</string>
+    <string name="station_printers_help">Facoltativo: una stampante comande Epson per postazione (es. TM-m30) stampa ogni nuovo ordine. Un solo dispositivo stampa per tutti: attivalo nella schermata iniziale di quel dispositivo. Gli schermi funzionano come prima.</string>
+    <string name="ticket_printer_test">Stampa una comanda di prova</string>
+    <string name="ticket_print_table">TAVOLO %1$d</string>
+    <string name="ticket_print_failed">Comanda %1$s non stampata: %2$s. Riprovo tra poco.</string>
+    <string name="print_hub_on">Le comande si stampano da questo dispositivo: sì</string>
+    <string name="print_hub_off">Le comande si stampano da questo dispositivo: no</string>
+    <string name="print_hub_start_title">Stampare le comande da questo dispositivo?</string>
+    <string name="print_hub_start_message">Finché Ordrino è aperto qui, ogni nuovo ordine viene stampato alla sua postazione. Attivalo su UN solo dispositivo, es. il tablet al banco, e tienilo sul Wi-Fi del ristorante.</string>
+    <string name="print_hub_start">Stampa qui</string>
+    <string name="print_hub_stop_title">Non stampare più le comande qui?</string>
+    <string name="print_hub_stop_message">I nuovi ordini appaiono allora solo sugli schermi, a meno che un altro dispositivo li stampi.</string>
+    <string name="print_hub_stop">Smetti di stampare</string>
+    <string name="closing_printer_title">%1$s · dall\'ultima chiusura</string>
+    <string name="closing_confirm_printer">Stampante: %1$s</string>
+    <string name="ticket_printer_test_ok">La stampante ha risposto e ha stampato una comanda di prova. Le comande verranno stampate qui.</string>
 </resources>

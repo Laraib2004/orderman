@@ -142,7 +142,7 @@ public final class EpsonFiscalPrinter {
                 + " /></printerFiscalReport>");
     }
 
-    private static String envelope(String body) {
+    static String envelope(String body) {
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
                 + "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>"
                 + body + "</s:Body></s:Envelope>";
@@ -269,11 +269,16 @@ public final class EpsonFiscalPrinter {
      * unencrypted (release builds otherwise allow HTTPS only).
      */
     static String post(String printerIp, String xml, int timeoutMs) throws IOException {
+        return post(printerIp, PATH, xml, timeoutMs);
+    }
+
+    /** Also used for ticket printers (TicketPrinter), which answer on another path. */
+    static String post(String printerIp, String path, String xml, int timeoutMs) throws IOException {
         if (!isLocalAddress(printerIp)) {
             throw new NotLocalException();
         }
         byte[] body = xml.getBytes(StandardCharsets.UTF_8);
-        String header = "POST " + PATH + " HTTP/1.1\r\n"
+        String header = "POST " + path + " HTTP/1.1\r\n"
                 + "Host: " + printerIp + "\r\n"
                 + "Content-Type: text/xml; charset=utf-8\r\n"
                 + "Content-Length: " + body.length + "\r\n"

@@ -38,54 +38,12 @@
             android:textSize="18sp"
             android:visibility="gone" />
 
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/card_closing_totals"
+        <!-- One card per fiscal printer (item_closing_printer): each closes its own day -->
+        <LinearLayout
+            android:id="@+id/list_closing_printers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:visibility="gone"
-            app:cardCornerRadius="16dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/closing_totals_title"
-                    android:textAppearance="@style/Ordrino.Text.Heading" />
-
-                <TextView
-                    android:id="@+id/text_closing_totals"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:lineSpacingExtra="6dp"
-                    android:textColor="@color/text_primary"
-                    android:textSize="18sp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_closing_reading"
-            style="@style/Ordrino.Button.Outlined"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:enabled="false"
-            android:text="@string/closing_reading" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_closing_close"
-            style="@style/Ordrino.Button.Primary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:enabled="false"
-            android:text="@string/closing_close" />
+            android:orientation="vertical" />
 
         <TextView
             android:layout_width="match_parent"

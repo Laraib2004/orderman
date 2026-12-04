@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,32 +32,33 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Daily closing ("chiusura giornaliera", Z report) on the restaurant's Epson fiscal printer.
+ * Daily closing ("chiusura giornaliera", Z report) on the restaurant's Epson fiscal printers.
  *
- * The day is not "today" but every sale not closed yet (see {@link Sale}), so a payment can never
- * slip through: anything missed by one closing is in the next. Before closing, open bills and
- * receipts the printer never confirmed are listed. The printer reports its own day total; Ordrino
- * compares it with the receipts it printed and saves the closing with the money by payment method.
+ * Each fiscal printer is its own cash register, so each closes its own day, with its own card
+ * here. The day is not "today" but every sale of that printer not closed yet (see {@link Sale}),
+ * so a payment can never slip through: anything missed by one closing is in the next. Before
+ * closing, open bills and receipts the printer never confirmed are listed. The printer reports its
+ * own day total; Ordrino compares it with the receipts it printed there and saves the closing with
+ * the money by payment method.
  */
 public class DailyClosingActivity extends BaseActivity {
 
     private static final String TAG = "DailyClosing";
     private static final String PREFS = "daily_closing";
-    // A closing the printer did but Ordrino couldn't save yet: {"id": ..., "printer": {...}}
-    private static final String UNSAVED = "unsaved_closing";
+    // A closing a printer did but Ordrino couldn't save yet, per printer: {"id": ..., "printer": {...}}
+    private static final String UNSAVED = "unsaved_closing_";
     private static final int BATCH_LIMIT = 450; // Firestore allows 500 writes per batch
 
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private DocumentReference restaurantRef;
     private PaymentSettings settings;
     private final List<Integer> openTables = new ArrayList<>();
+    private final List<Button> buttons = new ArrayList<>();
 
     private View progress;
     private TextView warnings;
-    private TextView totals;
+    private LinearLayout printerCards;
     private TextView history;
-    private Button reading;
-    private Button close;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,25 +72,23 @@ public class DailyClosingActivity extends BaseActivity {
         restaurantRef = db.collection("restaurants").document(restaurantId);
         progress = findViewById(R.id.progress_closing);
         warnings = findViewById(R.id.text_closing_warnings);
-        totals = findViewById(R.id.text_closing_totals);
+        printerCards = findViewById(R.id.list_closing_printers);
         history = findViewById(R.id.text_closing_history);
-        reading = findViewById(R.id.button_closing_reading);
-        close = findViewById(R.id.button_closing_close);
-        reading.setOnClickListener(v -> printReading());
-        close.setOnClickListener(v -> confirmClosing());
 
         restaurantRef.get().addOnSuccessListener(restaurant -> {
             settings = PaymentSettings.from(restaurant);
-            if (!settings.printsOnEpson()) {
+            if (!settings.printsOnEpson() || settings.fiscalPrinters.isEmpty()) {
                 progress.setVisibility(View.GONE);
                 warnings.setText(R.string.closing_not_epson);
                 warnings.setVisibility(View.VISIBLE);
                 return;
             }
-            String unsaved = prefs().getString(UNSAVED, null);
-            if (unsaved != null) askToSaveAgain(unsaved, getString(R.string.closing_save_pending));
+            for (Printers.Fiscal printer : settings.fiscalPrinters) {
+                String unsaved = prefs().getString(UNSAVED + printer.id, null);
+                if (unsaved != null) askToSaveAgain(printer, unsaved, getString(R.string.closing_save_pending));
+            }
             load();
-        }).addOnFailureListener(e -> loadFailed(e));
+        }).addOnFailureListener(this::loadFailed);
     }
 
     // ---- What has not been closed yet ----
@@ -114,33 +114,59 @@ public class DailyClosingActivity extends BaseActivity {
         return restaurantRef.collection("sales").whereEqualTo(Sale.CLOSURE, null);
     }
 
+    /**
+     * The printer a sale belongs to. Sales without one (from before several printers, a printer
+     * that was removed, or a receipt not from a printer) count for the first printer.
+     */
+    private boolean belongsTo(DocumentSnapshot sale, Printers.Fiscal printer) {
+        String id = sale.getString(Sale.PRINTER);
+        Printers.Fiscal own = id != null ? Printers.byId(settings.fiscalPrinters, id) : null;
+        if (own == null) own = settings.fiscalPrinters.get(0);
+        return own.id.equals(printer.id);
+    }
+
     private void showSales(QuerySnapshot sales) {
         progress.setVisibility(View.GONE);
-        DailyTotals sum = new DailyTotals();
-        List<String> unconfirmedTables = new ArrayList<>();
-        for (DocumentSnapshot sale : sales) {
-            sum.add(sale.getData());
-            if (Sale.RECEIPT_EPSON.equals(sale.getString(Sale.RECEIPT))
-                    && !Boolean.TRUE.equals(sale.getBoolean(Sale.RECEIPT_CONFIRMED))) {
-                Long table = sale.getLong(Sale.TABLE);
-                unconfirmedTables.add(table != null ? String.valueOf(table) : "?");
-            }
-        }
-
         StringBuilder warning = new StringBuilder();
         if (!openTables.isEmpty()) warning.append(getString(R.string.closing_warn_open, join(openTables)));
-        if (sum.receiptsNotConfirmed > 0) {
-            if (warning.length() > 0) warning.append("\n\n");
-            warning.append(getString(R.string.closing_warn_unconfirmed, sum.receiptsNotConfirmed,
-                    android.text.TextUtils.join(", ", unconfirmedTables)));
+
+        printerCards.removeAllViews();
+        buttons.clear();
+        boolean several = settings.fiscalPrinters.size() > 1;
+        for (Printers.Fiscal printer : settings.fiscalPrinters) {
+            DailyTotals sum = new DailyTotals();
+            List<String> unconfirmedTables = new ArrayList<>();
+            for (DocumentSnapshot sale : sales) {
+                if (!belongsTo(sale, printer)) continue;
+                sum.add(sale.getData());
+                if (Sale.RECEIPT_EPSON.equals(sale.getString(Sale.RECEIPT))
+                        && !Boolean.TRUE.equals(sale.getBoolean(Sale.RECEIPT_CONFIRMED))) {
+                    Long table = sale.getLong(Sale.TABLE);
+                    unconfirmedTables.add(table != null ? String.valueOf(table) : "?");
+                }
+            }
+            if (sum.receiptsNotConfirmed > 0) {
+                if (warning.length() > 0) warning.append("\n\n");
+                if (several) warning.append(Printers.label(printer)).append(": ");
+                warning.append(getString(R.string.closing_warn_unconfirmed, sum.receiptsNotConfirmed,
+                        android.text.TextUtils.join(", ", unconfirmedTables)));
+            }
+
+            View card = getLayoutInflater().inflate(R.layout.item_closing_printer, printerCards, false);
+            ((TextView) card.findViewById(R.id.text_closing_printer)).setText(several
+                    ? getString(R.string.closing_printer_title, Printers.label(printer))
+                    : getString(R.string.closing_totals_title));
+            ((TextView) card.findViewById(R.id.text_closing_totals)).setText(describe(sum));
+            Button reading = card.findViewById(R.id.button_closing_reading);
+            Button close = card.findViewById(R.id.button_closing_close);
+            reading.setOnClickListener(v -> printReading(printer));
+            close.setOnClickListener(v -> confirmClosing(printer));
+            buttons.add(reading);
+            buttons.add(close);
+            printerCards.addView(card);
         }
         warnings.setText(warning);
         warnings.setVisibility(warning.length() > 0 ? View.VISIBLE : View.GONE);
-
-        totals.setText(describe(sum));
-        findViewById(R.id.card_closing_totals).setVisibility(View.VISIBLE);
-        reading.setEnabled(true);
-        close.setEnabled(true);
     }
 
     private String describe(DailyTotals sum) {
@@ -173,13 +199,16 @@ public class DailyClosingActivity extends BaseActivity {
     private void showHistory(QuerySnapshot closures) {
         if (closures.isEmpty()) return;
         DateFormat format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
+        boolean several = settings != null && settings.fiscalPrinters.size() > 1;
         StringBuilder text = new StringBuilder();
         for (DocumentSnapshot closure : closures) {
             Timestamp when = closure.getTimestamp("created_at");
             String number = closure.getString("z_number");
             Long ordrino = closure.getLong("epson_cents");
             Long difference = closure.getLong("difference_cents");
+            String printerName = closure.getString("printer_name");
             if (text.length() > 0) text.append('\n');
+            if (several && printerName != null && !printerName.isEmpty()) text.append(printerName).append(" · ");
             text.append(getString(R.string.closing_history_line,
                     when != null ? format.format(when.toDate()) : "…",
                     number != null ? number : "–",
@@ -193,12 +222,12 @@ public class DailyClosingActivity extends BaseActivity {
 
     // ---- X reading: totals on paper, nothing closed ----
 
-    private void printReading() {
+    private void printReading(Printers.Fiscal printer) {
         setBusy(true, R.string.closing_reading_running);
         new Thread(() -> {
             String error = null;
             try {
-                EpsonFiscalPrinter.Result result = EpsonFiscalPrinter.printReport(settings.printerIp, EpsonFiscalPrinter.Report.READING);
+                EpsonFiscalPrinter.Result result = EpsonFiscalPrinter.printReport(printer.ip, EpsonFiscalPrinter.Report.READING);
                 if (!result.success) error = result.message(this);
             } catch (Exception e) {
                 error = EpsonFiscalPrinter.describe(this, e);
@@ -214,24 +243,27 @@ public class DailyClosingActivity extends BaseActivity {
 
     // ---- Z closing ----
 
-    private void confirmClosing() {
+    private void confirmClosing(Printers.Fiscal printer) {
         String message = getString(R.string.closing_confirm_message);
+        if (settings.fiscalPrinters.size() > 1) {
+            message = getString(R.string.closing_confirm_printer, Printers.label(printer)) + "\n\n" + message;
+        }
         if (!openTables.isEmpty()) message += "\n\n" + getString(R.string.closing_warn_open, join(openTables));
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.closing_confirm_title)
                 .setMessage(message)
-                .setPositiveButton(R.string.closing_close, (d, w) -> runClosing())
+                .setPositiveButton(R.string.closing_close, (d, w) -> runClosing(printer))
                 .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
-    private void runClosing() {
+    private void runClosing(Printers.Fiscal printer) {
         setBusy(true, R.string.closing_running);
         new Thread(() -> {
             EpsonFiscalPrinter.Result result = null;
             Exception error = null;
             try {
-                result = EpsonFiscalPrinter.printReport(settings.printerIp, EpsonFiscalPrinter.Report.CLOSING);
+                result = EpsonFiscalPrinter.printReport(printer.ip, EpsonFiscalPrinter.Report.CLOSING);
             } catch (Exception e) {
                 error = e;
             }
@@ -245,8 +277,8 @@ public class DailyClosingActivity extends BaseActivity {
                             .setTitle(R.string.closing_no_answer_title)
                             .setMessage(R.string.closing_no_answer_message)
                             .setCancelable(false)
-                            .setPositiveButton(R.string.closing_it_printed, (d, w) -> save(newClosingId(), null))
-                            .setNeutralButton(R.string.closing_nothing_printed, (d, w) -> runClosing())
+                            .setPositiveButton(R.string.closing_it_printed, (d, w) -> save(printer, newClosingId(), null))
+                            .setNeutralButton(R.string.closing_nothing_printed, (d, w) -> runClosing(printer))
                             .setNegativeButton(R.string.cancel, null)
                             .show();
                 } else if (failure != null) {
@@ -254,41 +286,48 @@ public class DailyClosingActivity extends BaseActivity {
                 } else if (!closed.success) {
                     showMessage(R.string.closing_failed_title, closed.message(this));
                 } else {
-                    save(newClosingId(), closed.info);
+                    save(printer, newClosingId(), closed.info);
                 }
             });
         }).start();
     }
 
     /**
-     * Saves the closing and marks every sale not closed yet as part of it. {@code printerInfo} is
-     * null when staff confirmed the closing from the paper because the printer didn't answer.
+     * Saves the closing and marks every sale of this printer not closed yet as part of it.
+     * {@code printerInfo} is null when staff confirmed the closing from the paper because the
+     * printer didn't answer.
      */
-    private void save(String closingId, Map<String, String> printerInfo) {
+    private void save(Printers.Fiscal printer, String closingId, Map<String, String> printerInfo) {
         // Remember it first: if saving fails, the printer's closing is not lost
         String pending = toJson(closingId, printerInfo);
-        prefs().edit().putString(UNSAVED, pending).apply();
+        prefs().edit().putString(UNSAVED + printer.id, pending).apply();
         setBusy(true, R.string.closing_saving);
         DocumentReference closureRef = restaurantRef.collection("closures").document(closingId);
         closureRef.get().addOnSuccessListener(existing -> {
             if (existing.exists()) {
                 // An earlier attempt got through after all
-                prefs().edit().remove(UNSAVED).apply();
+                prefs().edit().remove(UNSAVED + printer.id).apply();
                 setBusy(false, 0);
                 load();
                 return;
             }
-            saveNew(closureRef, printerInfo, pending);
+            saveNew(printer, closureRef, printerInfo, pending);
         }).addOnFailureListener(e -> {
             setBusy(false, 0);
-            askToSaveAgain(pending, getString(R.string.closing_save_failed, e.getMessage()));
+            askToSaveAgain(printer, pending, getString(R.string.closing_save_failed, e.getMessage()));
         });
     }
 
-    private void saveNew(DocumentReference closureRef, Map<String, String> printerInfo, String pending) {
-        unclosedSales().get().addOnSuccessListener(sales -> {
+    private void saveNew(Printers.Fiscal printer, DocumentReference closureRef, Map<String, String> printerInfo,
+                         String pending) {
+        unclosedSales().get().addOnSuccessListener(all -> {
+            List<DocumentSnapshot> sales = new ArrayList<>();
             DailyTotals sum = new DailyTotals();
-            for (DocumentSnapshot sale : sales) sum.add(sale.getData());
+            for (DocumentSnapshot sale : all) {
+                if (!belongsTo(sale, printer)) continue;
+                sales.add(sale);
+                sum.add(sale.getData());
+            }
             Long printerCents = printerInfo != null ? EpsonFiscalPrinter.cents(printerInfo.get("dailyAmount")) : null;
             Long difference = sum.differenceTo(printerCents);
 
@@ -296,6 +335,8 @@ public class DailyClosingActivity extends BaseActivity {
             FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
             closure.put("created_at", FieldValue.serverTimestamp());
             closure.put("by_uid", user != null ? user.getUid() : null);
+            closure.put("printer_id", printer.id);
+            closure.put("printer_name", Printers.label(printer));
             closure.put("confirmed_by_printer", printerInfo != null);
             closure.put("z_number", printerInfo != null ? printerInfo.get("zRepNumber") : null);
             closure.put("printer_serial", printerInfo != null ? printerInfo.get("serialNumber") : null);
@@ -329,18 +370,18 @@ public class DailyClosingActivity extends BaseActivity {
             }
             batches.add(batch);
             commit(batches, 0, () -> {
-                prefs().edit().remove(UNSAVED).apply();
+                prefs().edit().remove(UNSAVED + printer.id).apply();
                 setBusy(false, 0);
                 showResult(printerInfo, sum, printerCents, difference);
                 load();
             }, e -> {
                 setBusy(false, 0);
                 AppLog.e(TAG, "Closing done on the printer but not saved", e);
-                askToSaveAgain(pending, getString(R.string.closing_save_failed, e.getMessage()));
+                askToSaveAgain(printer, pending, getString(R.string.closing_save_failed, e.getMessage()));
             });
         }).addOnFailureListener(e -> {
             setBusy(false, 0);
-            askToSaveAgain(pending, getString(R.string.closing_save_failed, e.getMessage()));
+            askToSaveAgain(printer, pending, getString(R.string.closing_save_failed, e.getMessage()));
         });
     }
 
@@ -368,12 +409,14 @@ public class DailyClosingActivity extends BaseActivity {
         showMessage(R.string.closing_done_title, message);
     }
 
-    private void askToSaveAgain(String pending, String message) {
+    private void askToSaveAgain(Printers.Fiscal printer, String pending, String message) {
+        if (settings.fiscalPrinters.size() > 1) message = Printers.label(printer) + ": " + message;
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.closing_not_saved_title)
                 .setMessage(message)
                 .setCancelable(false)
-                .setPositiveButton(R.string.closing_save_again, (d, w) -> save(closingIdOf(pending), printerInfoOf(pending)))
+                .setPositiveButton(R.string.closing_save_again, (d, w) ->
+                        save(printer, closingIdOf(pending), printerInfoOf(pending)))
                 .setNegativeButton(R.string.later, null)
                 .show();
     }
@@ -382,8 +425,7 @@ public class DailyClosingActivity extends BaseActivity {
 
     private void setBusy(boolean busy, int messageRes) {
         progress.setVisibility(busy ? View.VISIBLE : View.GONE);
-        reading.setEnabled(!busy);
-        close.setEnabled(!busy);
+        for (Button button : buttons) button.setEnabled(!busy);
         if (busy && messageRes != 0) Toast.makeText(this, messageRes, Toast.LENGTH_LONG).show();
     }
 

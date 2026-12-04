@@ -611,4 +611,29 @@ Difference: %4$s. Usually receipts or voids made directly on the printer.</strin
     <string name="payment_not_saved_message">The money is taken and the receipt is issued, but Ordrino could not save it (%1$s). Do NOT take the payment again: Ordrino keeps trying by itself and takes the items off the bill as soon as the connection is back.</string>
     <string name="payment_saved_now">The payment is saved now.</string>
     <string name="payment_waiting_internet">no internet connection</string>
+    <!-- Several fiscal printers, ticket printers, print hub (Printers, PrintHub) -->
+    <string name="printer_choose_title">Which fiscal printer is this phone at?</string>
+    <string name="printer_this_phone">Receipts print on: %1$s</string>
+    <string name="printer_this_phone_none">Choose this phone\'s fiscal printer</string>
+    <string name="printer_name_hint">Name, e.g. Cassa 1</string>
+    <string name="printer_remove">Remove</string>
+    <string name="fiscal_printers_help">Each RT fiscal printer is its own cash register. Find the address in the printer\'s network settings, and give the printer a fixed address in the router. Each phone chooses once which printer it prints on.</string>
+    <string name="fiscal_printer_add">Add a fiscal printer</string>
+    <string name="fiscal_printer_missing">Enter the address of at least one fiscal printer.</string>
+    <string name="station_printers_title">Order ticket printers</string>
+    <string name="station_printers_help">Optional: an Epson ticket printer per station (e.g. TM-m30) prints each new order. One device prints them for everyone: switch it on on that device\'s home screen. The screens keep working as before.</string>
+    <string name="ticket_printer_test">Print a test ticket</string>
+    <string name="ticket_print_table">TABLE %1$d</string>
+    <string name="ticket_print_failed">%1$s ticket not printed: %2$s. Trying again shortly.</string>
+    <string name="print_hub_on">Order tickets print from this device: on</string>
+    <string name="print_hub_off">Order tickets print from this device: off</string>
+    <string name="print_hub_start_title">Print order tickets from this device?</string>
+    <string name="print_hub_start_message">While Ordrino is open here, every new order is printed at its station. Switch it on on ONE device only, e.g. the tablet at the counter, and keep it on the restaurant\'s Wi-Fi.</string>
+    <string name="print_hub_start">Print here</string>
+    <string name="print_hub_stop_title">Stop printing order tickets here?</string>
+    <string name="print_hub_stop_message">New orders are then only shown on the screens, unless another device prints them.</string>
+    <string name="print_hub_stop">Stop printing</string>
+    <string name="closing_printer_title">%1$s · since the last closing</string>
+    <string name="closing_confirm_printer">Printer: %1$s</string>
+    <string name="ticket_printer_test_ok">The printer answered and printed a test ticket. Order tickets will print on it.</string>
 </resources>

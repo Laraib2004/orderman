@@ -24,6 +24,7 @@ import com.google.firebase.firestore.FirebaseFirestore;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,11 @@ public class RestaurantSettingsActivity extends BaseActivity {
     private static final String[] DEPARTMENTS = {"22", "10", "5", "4", EpsonFiscalPrinter.TIP_DEPARTMENT_KEY};
 
     private DocumentReference restaurantRef;
-    private EditText name, address, postalCode, city, province, vatNumber, printerIp, quickNotes;
+    private EditText name, address, postalCode, city, province, vatNumber, quickNotes;
+    // RT fiscal printers, one row each (item_printer_row); the row's tag is the printer's id
+    private LinearLayout fiscalList;
+    // Ticket printer address by station
+    private final Map<String, EditText> stationFields = new HashMap<>();
     private EditText nexiIp, nexiPort, nexiTerminalId;
     private final Map<String, EditText> departmentFields = new HashMap<>();
     private RadioGroup receipts, cardMode;
@@ -71,7 +76,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         province = findViewById(R.id.edit_settings_province);
         vatNumber = findViewById(R.id.edit_settings_vat_number);
         quickNotes = findViewById(R.id.edit_settings_quick_notes);
-        printerIp = findViewById(R.id.edit_epson_ip);
+        fiscalList = findViewById(R.id.list_fiscal_printers);
         nexiIp = findViewById(R.id.edit_nexi_ip);
         nexiPort = findViewById(R.id.edit_nexi_port);
         nexiTerminalId = findViewById(R.id.edit_nexi_terminal_id);
@@ -84,6 +89,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         vatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         defaultVat.setAdapter(vatAdapter);
         addDepartmentFields();
+        addStationRows();
 
         receipts.setOnCheckedChangeListener((group, id) -> findViewById(R.id.group_epson)
                 .setVisibility(id == R.id.radio_receipts_epson ? View.VISIBLE : View.GONE));
@@ -91,7 +97,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         findViewById(R.id.button_sumup_connect).setOnClickListener(v -> connectSumup());
         findViewById(R.id.button_sumup_key).setOnClickListener(v -> askSumupKey());
         findViewById(R.id.button_sumup_pair).setOnClickListener(v -> askPairingCode());
-        findViewById(R.id.button_test_printer).setOnClickListener(v -> testPrinter());
+        findViewById(R.id.button_add_fiscal_printer).setOnClickListener(v -> addFiscalRow(null));
         findViewById(R.id.button_test_nexi).setOnClickListener(v -> testNexi());
         findViewById(R.id.button_pos_link).setOnClickListener(v -> PosLink.show(this, restaurantId, backendUrl,
                 cardMode.getCheckedRadioButtonId() != R.id.radio_card_stripe, receiptDevice()));
@@ -364,12 +370,49 @@ public class RestaurantSettingsActivity extends BaseActivity {
         }).start();
     }
 
-    // Asks the printer for its state, without printing anything
-    private void testPrinter() {
-        String ip = text(printerIp);
-        Button test = findViewById(R.id.button_test_printer);
+    /** A fiscal printer's row; {@code printer} null for a new, empty one. */
+    private void addFiscalRow(Printers.Fiscal printer) {
+        View row = getLayoutInflater().inflate(R.layout.item_printer_row, fiscalList, false);
+        row.setTag(printer != null ? printer.id : restaurantRef.collection("closures").document().getId());
+        EditText printerName = row.findViewById(R.id.edit_printer_name);
+        EditText ip = row.findViewById(R.id.edit_printer_ip);
+        if (printer != null) {
+            printerName.setText(printer.name);
+            ip.setText(printer.ip);
+        }
+        row.findViewById(R.id.button_printer_test).setOnClickListener(v ->
+                testPrinter(ip, (Button) v, false, null));
+        row.findViewById(R.id.button_printer_remove).setOnClickListener(v -> fiscalList.removeView(row));
+        fiscalList.addView(row);
+    }
+
+    private void addStationRows() {
+        LinearLayout list = findViewById(R.id.list_station_printers);
+        for (String station : Station.ALL) {
+            View row = getLayoutInflater().inflate(R.layout.item_printer_row, list, false);
+            TextView label = row.findViewById(R.id.text_printer_station);
+            label.setText(Station.label(station));
+            label.setVisibility(View.VISIBLE);
+            row.findViewById(R.id.layout_printer_name).setVisibility(View.GONE);
+            row.findViewById(R.id.button_printer_remove).setVisibility(View.GONE);
+            EditText ip = row.findViewById(R.id.edit_printer_ip);
+            Button test = row.findViewById(R.id.button_printer_test);
+            test.setText(R.string.ticket_printer_test);
+            test.setOnClickListener(v -> testPrinter(ip, test, true, getString(Station.label(station))));
+            stationFields.put(station, ip);
+            list.addView(row);
+        }
+    }
+
+    /**
+     * A fiscal printer is only asked for its state (nothing printed); a ticket printer prints a
+     * short test ticket, so staff see which printer it is.
+     */
+    private void testPrinter(EditText field, Button test, boolean ticket, String station) {
+        String ip = text(field);
+        int idleText = ticket ? R.string.ticket_printer_test : R.string.epson_test;
         if (!EpsonFiscalPrinter.isLocalAddress(ip)) {
-            printerIp.setError(getString(R.string.epson_ip_invalid));
+            field.setError(getString(R.string.epson_ip_invalid));
             return;
         }
         test.setEnabled(false);
@@ -377,8 +420,10 @@ public class RestaurantSettingsActivity extends BaseActivity {
         new Thread(() -> {
             String message;
             try {
-                EpsonFiscalPrinter.Result result = EpsonFiscalPrinter.checkStatus(ip);
-                message = result.success ? getString(R.string.epson_test_ok)
+                EpsonFiscalPrinter.Result result = ticket
+                        ? TicketPrinter.print(ip, TicketPrinter.testXml("Ordrino · " + station))
+                        : EpsonFiscalPrinter.checkStatus(ip);
+                message = result.success ? getString(ticket ? R.string.ticket_printer_test_ok : R.string.epson_test_ok)
                         : getString(R.string.epson_test_failed, result.message(this));
             } catch (Exception e) {
                 message = getString(R.string.epson_test_failed, EpsonFiscalPrinter.describe(this, e));
@@ -386,7 +431,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
             final String shown = message;
             runOnUiThread(() -> {
                 test.setEnabled(true);
-                test.setText(R.string.epson_test);
+                test.setText(idleText);
                 if (isFinishing()) return;
                 new MaterialAlertDialogBuilder(this)
                         .setTitle(R.string.epson_test_title)
@@ -473,7 +518,12 @@ public class RestaurantSettingsActivity extends BaseActivity {
         PaymentSettings payments = PaymentSettings.from(doc);
         receipts.check(payments.printsOnEpson() ? R.id.radio_receipts_epson
                 : payments.paidOnOwnRegister() ? R.id.radio_receipts_register : R.id.radio_receipts_acube);
-        printerIp.setText(payments.printerIp);
+        fiscalList.removeAllViews();
+        for (Printers.Fiscal printer : payments.fiscalPrinters) addFiscalRow(printer);
+        if (payments.fiscalPrinters.isEmpty()) addFiscalRow(null);
+        for (Map.Entry<String, EditText> field : stationFields.entrySet()) {
+            field.getValue().setText(payments.stationPrinters.get(field.getKey()));
+        }
         for (Map.Entry<String, EditText> field : departmentFields.entrySet()) {
             String stored = payments.departments.get(field.getKey());
             if (stored != null) field.getValue().setText(stored);
@@ -495,10 +545,36 @@ public class RestaurantSettingsActivity extends BaseActivity {
             return;
         }
         boolean epson = receipts.getCheckedRadioButtonId() == R.id.radio_receipts_epson;
-        if (epson && !EpsonFiscalPrinter.isLocalAddress(text(printerIp))) {
-            printerIp.setError(getString(R.string.epson_ip_invalid));
-            printerIp.requestFocus();
+        // Fiscal printers: rows without an address are left out
+        List<Map<String, Object>> fiscalPrinters = new ArrayList<>();
+        for (int i = 0; i < fiscalList.getChildCount(); i++) {
+            View row = fiscalList.getChildAt(i);
+            EditText ip = row.findViewById(R.id.edit_printer_ip);
+            if (text(ip).isEmpty()) continue;
+            if (!EpsonFiscalPrinter.isLocalAddress(text(ip))) {
+                ip.setError(getString(R.string.epson_ip_invalid));
+                ip.requestFocus();
+                return;
+            }
+            fiscalPrinters.add(new Printers.Fiscal((String) row.getTag(),
+                    text(row.findViewById(R.id.edit_printer_name)), text(ip)).toMap());
+        }
+        if (epson && fiscalPrinters.isEmpty()) {
+            Toast.makeText(this, R.string.fiscal_printer_missing, Toast.LENGTH_LONG).show();
+            if (fiscalList.getChildCount() == 0) addFiscalRow(null);
+            fiscalList.getChildAt(0).findViewById(R.id.edit_printer_ip).requestFocus();
             return;
+        }
+        Map<String, String> stationPrinters = new HashMap<>();
+        for (Map.Entry<String, EditText> field : stationFields.entrySet()) {
+            String ip = text(field.getValue());
+            if (ip.isEmpty()) continue;
+            if (!EpsonFiscalPrinter.isLocalAddress(ip)) {
+                field.getValue().setError(getString(R.string.epson_ip_invalid));
+                field.getValue().requestFocus();
+                return;
+            }
+            stationPrinters.put(field.getKey(), ip);
         }
         Map<String, Object> updates = new HashMap<>();
         updates.put("name", text(name));
@@ -514,7 +590,10 @@ public class RestaurantSettingsActivity extends BaseActivity {
         boolean register = receipts.getCheckedRadioButtonId() == R.id.radio_receipts_register;
         updates.put("receipt_mode", epson ? PaymentSettings.RECEIPTS_EPSON
                 : register ? PaymentSettings.RECEIPTS_REGISTER : PaymentSettings.RECEIPTS_ACUBE);
-        updates.put("epson_printer_ip", text(printerIp));
+        updates.put("fiscal_printers", fiscalPrinters);
+        // Older app versions only know one printer: the first one
+        updates.put("epson_printer_ip", fiscalPrinters.isEmpty() ? "" : fiscalPrinters.get(0).get("ip"));
+        updates.put("station_printers", stationPrinters);
         Map<String, String> departments = new HashMap<>();
         for (Map.Entry<String, EditText> field : departmentFields.entrySet()) {
             String value = text(field.getValue());

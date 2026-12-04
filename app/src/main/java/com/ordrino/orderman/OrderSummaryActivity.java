@@ -535,9 +535,11 @@ public class OrderSummaryActivity extends BaseActivity {
                 String station = moved.getKey();
                 Order sourceTicket = tickets.get(station);
                 DocumentReference movedRef = queue.document();
-                // Keep status and time so the station's progress isn't lost
-                transaction.set(movedRef, Tickets.newTicket(destinationTable.getNumber(), station, moved.getValue(),
-                        sourceTicket.getStatus(), sourceTicket.getTimestamp()));
+                // Keep status and time so the station's progress isn't lost; it was printed already
+                Order movedTicket = Tickets.newTicket(destinationTable.getNumber(), station, moved.getValue(),
+                        sourceTicket.getStatus(), sourceTicket.getTimestamp());
+                movedTicket.setPrintedAt(sourceTicket.getPrintedAt() != null ? sourceTicket.getPrintedAt() : new Date());
+                transaction.set(movedRef, movedTicket);
                 transaction.update(destTableDocRef, Tickets.activeField(station), movedRef.getId());
             }
             // Save each changed source ticket once
@@ -724,6 +726,14 @@ public class OrderSummaryActivity extends BaseActivity {
      * only marked as paid once the printer confirms, or when staff say they handled it by hand.
      */
     private void printOnEpson(ArrayList<OrderItem> items, double tipAmount, boolean card, String via) {
+        // Each phone prints on its own cash register's printer; with several, it is asked once
+        Printers.Fiscal printer = Printers.chosen(this, restaurantId, paymentSettings.fiscalPrinters);
+        if (printer == null) {
+            hideProgressBar();
+            Printers.ask(this, restaurantId, paymentSettings.fiscalPrinters,
+                    chosen -> printOnEpson(items, tipAmount, card, via));
+            return;
+        }
         showProgressBar();
         CollectionReference menu = restaurantDocRef.collection("menuItems");
         new Thread(() -> {
@@ -737,12 +747,12 @@ public class OrderSummaryActivity extends BaseActivity {
                     lines.add(new EpsonFiscalPrinter.Line(item.getName(), item.getQuantity(), item.getPrice(),
                             VatRate.normalize(vat != null ? vat : restaurantDefaultVat)));
                 }
-                result = EpsonFiscalPrinter.printReceipt(paymentSettings.printerIp, lines, tipAmount, card,
+                result = EpsonFiscalPrinter.printReceipt(printer.ip, lines, tipAmount, card,
                         paymentSettings.departments);
             } catch (Exception e) {
                 result = null;
                 final String reason = EpsonFiscalPrinter.describe(this, e);
-                runOnUiThread(() -> epsonFailed(items, tipAmount, card, via, reason));
+                runOnUiThread(() -> epsonFailed(printer, items, tipAmount, card, via, reason));
                 return;
             }
             final EpsonFiscalPrinter.Result printed = result;
@@ -751,15 +761,16 @@ public class OrderSummaryActivity extends BaseActivity {
                     hideProgressBar();
                     Toast.makeText(this, R.string.epson_paid_printing, Toast.LENGTH_LONG).show();
                     finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items),
-                            Sale.epson(card, via, Sale.itemsTotal(items), tipAmount, printed.info));
+                            Sale.epson(printer.id, card, via, Sale.itemsTotal(items), tipAmount, printed.info));
                 } else {
-                    epsonFailed(items, tipAmount, card, via, printed.message(this));
+                    epsonFailed(printer, items, tipAmount, card, via, printed.message(this));
                 }
             });
         }).start();
     }
 
-    private void epsonFailed(ArrayList<OrderItem> items, double tipAmount, boolean card, String via, String reason) {
+    private void epsonFailed(Printers.Fiscal printer, ArrayList<OrderItem> items, double tipAmount, boolean card,
+                             String via, String reason) {
         hideProgressBar();
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.epson_check_title)
@@ -770,7 +781,7 @@ public class OrderSummaryActivity extends BaseActivity {
                 // The daily closing lists these, since the printer never confirmed them.
                 .setNeutralButton(R.string.epson_it_printed, (d, w) ->
                         finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items),
-                                Sale.epson(card, via, Sale.itemsTotal(items), tipAmount, null)))
+                                Sale.epson(printer.id, card, via, Sale.itemsTotal(items), tipAmount, null)))
                 .setNegativeButton(R.string.not_paid, null)
                 .show();
     }

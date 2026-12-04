@@ -74,6 +74,30 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
+        <!-- This phone's fiscal printer, when the restaurant has several (see Printers) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_receipt_printer"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="20dp"
+            android:minHeight="56dp"
+            android:textSize="18sp"
+            android:visibility="gone"
+            app:icon="@drawable/ic_receipt" />
+
+        <!-- Order tickets print on this device (see PrintHub), when stations have printers -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/button_print_hub"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="20dp"
+            android:minHeight="56dp"
+            android:textSize="18sp"
+            android:visibility="gone"
+            app:icon="@drawable/ic_kitchen" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_language"
             style="@style/Widget.Material3.Button.TextButton"

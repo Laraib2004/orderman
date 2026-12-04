@@ -2,7 +2,9 @@ package com.ordrino.orderman;
 
 import com.google.firebase.firestore.DocumentSnapshot;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -13,7 +15,8 @@ import java.util.Map;
  *   card_mode          "stripe" (Tap to Pay on the phone) | "own_terminal" (e.g. Nexi, amount typed in)
  *                      | "sumup" (SumUp Solo, amount sent to the terminal, see SumupPayment)
  *                      | "nexi_ecr" (Nexi terminal on the restaurant's network, see NexiPayment)
- *   epson_printer_ip   e.g. "192.168.1.50"
+ *   epson_printer_ip   e.g. "192.168.1.50": the first fiscal printer, kept for older app versions
+ *   fiscal_printers, station_printers   see Printers
  *   epson_departments  {"22": "1", "10": "2", "4": "3", "5": "4", "tip": "5"}
  *   nexi_terminal_ip, nexi_terminal_port, nexi_terminal_id (optional)   for "nexi_ecr"
  */
@@ -34,12 +37,19 @@ public final class PaymentSettings {
     public final String nexiIp;
     public final int nexiPort;
     public final String nexiTerminalId;
+    /** RT fiscal printers; the first one is printerIp */
+    public final List<Printers.Fiscal> fiscalPrinters;
+    /** Ticket printer address by station */
+    public final Map<String, String> stationPrinters;
 
-    private PaymentSettings(String receiptMode, String cardMode, String printerIp, Map<String, String> departments,
+    private PaymentSettings(String receiptMode, String cardMode, List<Printers.Fiscal> fiscalPrinters,
+                            Map<String, String> stationPrinters, Map<String, String> departments,
                             String nexiIp, int nexiPort, String nexiTerminalId) {
         this.receiptMode = receiptMode;
         this.cardMode = cardMode;
-        this.printerIp = printerIp;
+        this.fiscalPrinters = fiscalPrinters;
+        this.printerIp = fiscalPrinters.isEmpty() ? null : fiscalPrinters.get(0).ip;
+        this.stationPrinters = stationPrinters;
         this.departments = departments;
         this.nexiIp = nexiIp;
         this.nexiPort = nexiPort;
@@ -48,7 +58,8 @@ public final class PaymentSettings {
 
     /** Restaurants set up before these settings existed use A-Cube and Stripe. */
     public static PaymentSettings defaults() {
-        return new PaymentSettings(RECEIPTS_ACUBE, CARD_STRIPE, null, new HashMap<>(), null, 0, null);
+        return new PaymentSettings(RECEIPTS_ACUBE, CARD_STRIPE, new ArrayList<>(), new HashMap<>(), new HashMap<>(),
+                null, 0, null);
     }
 
     public static PaymentSettings from(DocumentSnapshot restaurant) {
@@ -71,7 +82,9 @@ public final class PaymentSettings {
         } catch (NumberFormatException e) {
             nexiPort = 0;
         }
-        return new PaymentSettings(receipts, card, restaurant.getString("epson_printer_ip"), departments,
+        return new PaymentSettings(receipts, card,
+                Printers.fiscalFrom(restaurant.get("fiscal_printers"), restaurant.getString("epson_printer_ip")),
+                Printers.stationsFrom(restaurant.get("station_printers")), departments,
                 restaurant.getString("nexi_terminal_ip"), nexiPort, restaurant.getString("nexi_terminal_id"));
     }
 
