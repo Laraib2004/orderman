@@ -166,10 +166,29 @@ public class HomeActivity extends AppCompatActivity {
             if (restaurantName != null && !restaurantName.trim().isEmpty()) {
                 ((TextView) findViewById(R.id.text_restaurant_and_role)).setText(restaurantName.trim() + " · " + roleLabel());
             }
-            PaymentSettings settings = PaymentSettings.from(doc);
-            if ("admin".equals(role) && settings.printsOnEpson()) addClosingTile();
-            showPrinterButtons(settings);
+            if ("admin".equals(role) && PaymentSettings.from(doc).printsOnEpson()) addClosingTile();
         });
+    }
+
+    // The printer buttons follow the settings while this screen is shown: they appear or go
+    // away as soon as the manager adds or removes printers
+    private com.google.firebase.firestore.ListenerRegistration settingsListener;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (restaurantId == null) return;
+        settingsListener = FirebaseFirestore.getInstance().collection("restaurants").document(restaurantId)
+                .addSnapshotListener((doc, e) -> {
+                    if (doc != null && doc.exists() && !isFinishing()) showPrinterButtons(PaymentSettings.from(doc));
+                });
+    }
+
+    @Override
+    protected void onStop() {
+        if (settingsListener != null) settingsListener.remove();
+        settingsListener = null;
+        super.onStop();
     }
 
     /**
@@ -187,8 +206,11 @@ public class HomeActivity extends AppCompatActivity {
             receiptPrinter.setOnClickListener(v -> Printers.ask(this, restaurantId, settings.fiscalPrinters,
                     printer -> receiptPrinter.setText(getString(R.string.printer_this_phone, Printers.label(printer)))));
             receiptPrinter.setVisibility(View.VISIBLE);
+        } else {
+            receiptPrinter.setVisibility(View.GONE);
         }
 
+        // Only when orders go to a printer: at least one station has a ticket printer
         TextView hub = findViewById(R.id.button_print_hub);
         if (settings.stationPrinters.isEmpty()) {
             hub.setVisibility(View.GONE);
