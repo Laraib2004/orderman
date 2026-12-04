@@ -44,6 +44,10 @@ public final class UpdateInstaller {
 
     // Last screen the user saw; null until one was shown
     private static Class<?> lastScreen;
+    // Ordrino is on screen (Android only lets it open the "Update?" prompt then)
+    private static boolean onScreen;
+    // "Update?" prompt that came while Ordrino was in the background, shown when it comes back
+    private static Intent waitingPrompt;
 
     private UpdateInstaller() {
     }
@@ -131,6 +135,24 @@ public final class UpdateInstaller {
         return dir != null ? dir : context.getFilesDir();
     }
 
+    /**
+     * Opens Android's "Update?" prompt. Android blocks it while Ordrino is in the background (e.g.
+     * staff switched apps during the download); it then opens when Ordrino is back on screen.
+     */
+    static void showPrompt(Context context, Intent confirm) {
+        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (!onScreen) {
+            waitingPrompt = confirm;
+            return;
+        }
+        try {
+            context.startActivity(confirm);
+        } catch (Exception e) {
+            AppLog.e("UpdateInstaller", "Could not show the update prompt", e);
+            waitingPrompt = confirm;
+        }
+    }
+
     /** Called once from the Application: remembers the visible screen and listens for "screen off". */
     static void watch(Application app) {
         // A waiting update for this or an older version is left over from before the last update
@@ -140,6 +162,16 @@ public final class UpdateInstaller {
             @Override
             public void onActivityResumed(@NonNull Activity activity) {
                 lastScreen = activity.getClass();
+                onScreen = true;
+                if (waitingPrompt != null) {
+                    Intent prompt = waitingPrompt;
+                    waitingPrompt = null;
+                    try {
+                        activity.startActivity(prompt);
+                    } catch (Exception e) {
+                        AppLog.e("UpdateInstaller", "Could not show the update prompt", e);
+                    }
+                }
             }
 
             @Override
@@ -152,6 +184,7 @@ public final class UpdateInstaller {
 
             @Override
             public void onActivityPaused(@NonNull Activity activity) {
+                onScreen = false;
             }
 
             @Override

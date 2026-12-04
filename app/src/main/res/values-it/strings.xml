@@ -411,6 +411,9 @@
     <string name="update_button">Aggiorna</string>
     <string name="update_download_title">Aggiornamento di Ordrino</string>
     <string name="update_downloading">Download dell\'aggiornamento…</string>
+    <string name="update_progress">Download dell\'aggiornamento… %1$d%%</string>
+    <string name="update_opening">Apertura dell\'installazione…</string>
+    <string name="update_download_failed">Impossibile scaricare l\'aggiornamento. Ordrino riprova al prossimo avvio.</string>
     <string name="reader_preparing">Preparazione del lettore di carte…</string>
     <string name="reader_start_failed">Il lettore di carte non si è avviato: %1$s</string>
     <string name="reader_location_needed">I pagamenti con carta richiedono il permesso di posizione.</string>

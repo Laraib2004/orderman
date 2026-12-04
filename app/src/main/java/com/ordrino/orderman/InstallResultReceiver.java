@@ -14,14 +14,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // Android wants the user to confirm: show its "Update?" prompt
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm != null) {
-                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    context.startActivity(confirm);
-                } catch (Exception e) {
-                    AppLog.e("InstallResultReceiver", "Could not show the update prompt", e);
-                }
-            }
+            if (confirm != null) UpdateInstaller.showPrompt(context, confirm);
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             // Cancelled or failed: the next update check downloads it again
             AppLog.e("InstallResultReceiver", "Update not installed: " + status + " "

@@ -411,6 +411,9 @@
     <string name="update_button">Aktualisieren</string>
     <string name="update_download_title">Ordrino-Update</string>
     <string name="update_downloading">Update wird heruntergeladen…</string>
+    <string name="update_progress">Update wird heruntergeladen… %1$d%%</string>
+    <string name="update_opening">Installation wird geöffnet…</string>
+    <string name="update_download_failed">Das Update konnte nicht heruntergeladen werden. Ordrino versucht es beim nächsten Start noch einmal.</string>
     <string name="reader_preparing">Kartenleser wird vorbereitet…</string>
     <string name="reader_start_failed">Der Kartenleser konnte nicht starten: %1$s</string>
     <string name="reader_location_needed">Für Kartenzahlungen wird die Standortberechtigung gebraucht.</string>
