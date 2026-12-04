@@ -558,7 +558,7 @@ Password: %2$s</string>
     <string name="tile_closing">Daily closing</string>
     <string name="tile_closing_subtitle">Close the day on the fiscal printer</string>
     <string name="tile_closing_overdue">Not closed since %1$s: close the day now</string>
-    <string name="closing_hint">The closing ends the fiscal day on your Epson printer and sends it to the Agenzia delle Entrate. Do it once a day, after the last bill.</string>
+    <string name="closing_hint">The closing ends the fiscal day on your Epson printer. The printer then sends the day\'s totals to the Agenzia delle Entrate by itself, over its own internet connection. Do it once a day, after the last bill.</string>
     <string name="closing_not_epson">The daily closing is only needed with your own Epson fiscal printer. A-Cube and your own register close the day by themselves.</string>
     <string name="closing_totals_title">Since the last closing</string>
     <string name="closing_line_payments">Payments: %1$d</string>
@@ -582,7 +582,7 @@ Password: %2$s</string>
     <string name="closing_reading_failed_title">Reading not printed</string>
     <string name="closing_close">Close the day (Z)</string>
     <string name="closing_confirm_title">Close the day?</string>
-    <string name="closing_confirm_message">The printer closes the fiscal day and sends it to the Agenzia delle Entrate. This cannot be undone.</string>
+    <string name="closing_confirm_message">The printer closes the fiscal day and then sends it to the Agenzia delle Entrate by itself (it needs internet). This cannot be undone.</string>
     <string name="closing_running">Closing… this can take up to a minute.</string>
     <string name="closing_saving">Saving the closing…</string>
     <string name="closing_no_answer_title">Did the closing print?</string>

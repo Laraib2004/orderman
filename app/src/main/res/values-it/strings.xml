@@ -506,7 +506,7 @@
     <string name="tile_closing">Chiusura giornaliera</string>
     <string name="tile_closing_subtitle">Chiudi la giornata sulla stampante fiscale</string>
     <string name="tile_closing_overdue">Non chiusa dal %1$s: chiudi ora la giornata</string>
-    <string name="closing_hint">La chiusura termina la giornata fiscale sulla stampante Epson e la invia all\'Agenzia delle Entrate. Falla una volta al giorno, dopo l\'ultimo conto.</string>
+    <string name="closing_hint">La chiusura termina la giornata fiscale sulla stampante Epson. Poi è la stampante stessa a inviare i corrispettivi all\'Agenzia delle Entrate, tramite la sua connessione a internet. Falla una volta al giorno, dopo l\'ultimo conto.</string>
     <string name="closing_not_epson">La chiusura giornaliera serve solo con una stampante fiscale Epson propria. A-Cube e la cassa propria chiudono la giornata da sole.</string>
     <string name="closing_totals_title">Dall\'ultima chiusura</string>
     <string name="closing_line_payments">Pagamenti: %1$d</string>
@@ -530,7 +530,7 @@
     <string name="closing_reading_failed_title">Lettura non stampata</string>
     <string name="closing_close">Chiudi la giornata (Z)</string>
     <string name="closing_confirm_title">Chiudere la giornata?</string>
-    <string name="closing_confirm_message">La stampante chiude la giornata fiscale e la invia all\'Agenzia delle Entrate. Non si può annullare.</string>
+    <string name="closing_confirm_message">La stampante chiude la giornata fiscale e poi la invia da sola all\'Agenzia delle Entrate (le serve internet). Non si può annullare.</string>
     <string name="closing_running">Chiusura in corso… può volerci fino a un minuto.</string>
     <string name="closing_saving">Salvataggio della chiusura…</string>
     <string name="closing_no_answer_title">La chiusura è stata stampata?</string>

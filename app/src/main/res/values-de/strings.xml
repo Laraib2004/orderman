@@ -506,7 +506,7 @@
     <string name="tile_closing">Tagesabschluss</string>
     <string name="tile_closing_subtitle">Den Tag am Fiskaldrucker abschließen</string>
     <string name="tile_closing_overdue">Seit %1$s nicht abgeschlossen: jetzt abschließen</string>
-    <string name="closing_hint">Der Abschluss beendet den Steuertag am Epson-Drucker und sendet ihn an die Agenzia delle Entrate. Einmal am Tag nach der letzten Rechnung machen.</string>
+    <string name="closing_hint">Der Abschluss beendet den Steuertag am Epson-Drucker. Der Drucker sendet die Tagessummen dann selbst über seine Internetverbindung an die Agenzia delle Entrate. Einmal am Tag nach der letzten Rechnung machen.</string>
     <string name="closing_not_epson">Der Tagesabschluss ist nur mit eigenem Epson-Fiskaldrucker nötig. A-Cube und die eigene Kasse schließen den Tag selbst ab.</string>
     <string name="closing_totals_title">Seit dem letzten Abschluss</string>
     <string name="closing_line_payments">Zahlungen: %1$d</string>
@@ -530,7 +530,7 @@
     <string name="closing_reading_failed_title">Zwischenbericht nicht gedruckt</string>
     <string name="closing_close">Tag abschließen (Z)</string>
     <string name="closing_confirm_title">Tag abschließen?</string>
-    <string name="closing_confirm_message">Der Drucker schließt den Steuertag ab und sendet ihn an die Agenzia delle Entrate. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="closing_confirm_message">Der Drucker schließt den Steuertag ab und sendet ihn dann selbst an die Agenzia delle Entrate (er braucht Internet). Das kann nicht rückgängig gemacht werden.</string>
     <string name="closing_running">Abschluss läuft… das kann bis zu einer Minute dauern.</string>
     <string name="closing_saving">Abschluss wird gespeichert…</string>
     <string name="closing_no_answer_title">Wurde der Abschluss gedruckt?</string>
