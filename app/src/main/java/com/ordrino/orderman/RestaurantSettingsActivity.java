@@ -1,6 +1,7 @@
 package com.ordrino.orderman;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
@@ -161,10 +162,12 @@ public class RestaurantSettingsActivity extends BaseActivity {
         TextView status = findViewById(R.id.text_sumup_status);
         Button pair = findViewById(R.id.button_sumup_pair);
         status.setText(R.string.sumup_status_checking);
+        showChecking(status, true);
         new CustomConnectionTokenProvider(restaurantId, backendUrl).request("GET", "/sumup/status", null,
                 new CustomConnectionTokenProvider.JsonCallback() {
                     @Override
                     public void onSuccess(JSONObject response) {
+                        showChecking(status, false);
                         boolean configured = response.optBoolean("configured");
                         pair.setEnabled(configured);
                         // The SumUp login is the normal way; the API key stays for testing
@@ -187,9 +190,25 @@ public class RestaurantSettingsActivity extends BaseActivity {
                     @Override
                     public void onFailure(Exception e) {
                         sumupStatusLoaded = false;
+                        showChecking(status, false);
                         status.setText(getString(R.string.sumup_status_failed, e.getMessage()));
                     }
                 });
+    }
+
+    /** A status still being checked: brand blue, italic and gently pulsing; then normal text. */
+    private void showChecking(TextView status, boolean checking) {
+        status.animate().cancel();
+        status.setTextColor(getColor(checking ? R.color.brand : R.color.text_primary));
+        status.setTypeface(null, checking ? Typeface.ITALIC : Typeface.NORMAL);
+        status.setAlpha(1f);
+        if (checking) pulse(status);
+    }
+
+    private static void pulse(TextView view) {
+        if (!view.isAttachedToWindow()) return; // screen closed
+        view.animate().alpha(view.getAlpha() < 1f ? 1f : 0.45f).setDuration(700)
+                .withEndAction(() -> pulse(view)).start();
     }
 
     // Opens SumUp's own login page in the browser; Ordrino never sees the SumUp password
