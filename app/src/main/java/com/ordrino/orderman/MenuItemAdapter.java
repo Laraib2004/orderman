@@ -66,6 +66,21 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
         notifyDataSetChanged();
     }
 
+    // FirebaseUI empties the loaded menu when listening stops, so the positions in `order` are
+    // stale until the menu loads again
+    @Override
+    public void startListening() {
+        order.clear();
+        super.startListening();
+    }
+
+    @Override
+    public void stopListening() {
+        super.stopListening();
+        order.clear();
+        notifyDataSetChanged();
+    }
+
     @Override
     public int getItemCount() {
         return getSnapshots().isListening(this) ? order.size() : 0;
