@@ -317,6 +317,14 @@
                         android:minHeight="56dp"
                         android:text="@string/card_mode_sumup"
                         android:textSize="18sp" />
+
+                    <RadioButton
+                        android:id="@+id/radio_card_nexi"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="56dp"
+                        android:text="@string/card_mode_nexi"
+                        android:textSize="18sp" />
                 </RadioGroup>
 
                 <LinearLayout
@@ -353,6 +361,78 @@
                     android:text="@string/card_mode_own_terminal_help"
                     android:textAppearance="@style/Ordrino.Text.Hint"
                     android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/group_nexi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/nexi_help"
+                        android:textAppearance="@style/Ordrino.Text.Hint" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/nexi_ip">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_nexi_ip"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:digits="0123456789."
+                            android:inputType="number"
+                            android:minHeight="64dp"
+                            android:textSize="20sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/nexi_port">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_nexi_port"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:digits="0123456789"
+                            android:inputType="number"
+                            android:minHeight="64dp"
+                            android:textSize="20sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:hint="@string/nexi_terminal_id">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/edit_nexi_terminal_id"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:digits="0123456789"
+                            android:inputType="number"
+                            android:minHeight="64dp"
+                            android:textSize="20sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_test_nexi"
+                        style="@style/Ordrino.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/nexi_test"
+                        app:icon="@drawable/ic_card" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/group_sumup"

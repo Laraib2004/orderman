@@ -29,7 +29,7 @@ import java.util.Map;
 
 /**
  * Business details printed on fiscal receipts, the default VAT rate, and how this restaurant
- * issues receipts (A-Cube or its own Epson printer) and takes cards (Stripe, SumUp or its own terminal).
+ * issues receipts (A-Cube or its own Epson printer) and takes cards (Stripe, SumUp, Nexi or its own terminal).
  * Managers only; the Firestore rules allow exactly these fields.
  */
 public class RestaurantSettingsActivity extends BaseActivity {
@@ -39,6 +39,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
 
     private DocumentReference restaurantRef;
     private EditText name, address, postalCode, city, province, vatNumber, printerIp, quickNotes;
+    private EditText nexiIp, nexiPort, nexiTerminalId;
     private final Map<String, EditText> departmentFields = new HashMap<>();
     private RadioGroup receipts, cardMode;
     private String backendUrl;
@@ -70,6 +71,9 @@ public class RestaurantSettingsActivity extends BaseActivity {
         vatNumber = findViewById(R.id.edit_settings_vat_number);
         quickNotes = findViewById(R.id.edit_settings_quick_notes);
         printerIp = findViewById(R.id.edit_epson_ip);
+        nexiIp = findViewById(R.id.edit_nexi_ip);
+        nexiPort = findViewById(R.id.edit_nexi_port);
+        nexiTerminalId = findViewById(R.id.edit_nexi_terminal_id);
         defaultVat = findViewById(R.id.spinner_settings_default_vat);
         receipts = findViewById(R.id.radio_receipts);
         cardMode = findViewById(R.id.radio_card_mode);
@@ -87,6 +91,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         findViewById(R.id.button_sumup_key).setOnClickListener(v -> askSumupKey());
         findViewById(R.id.button_sumup_pair).setOnClickListener(v -> askPairingCode());
         findViewById(R.id.button_test_printer).setOnClickListener(v -> testPrinter());
+        findViewById(R.id.button_test_nexi).setOnClickListener(v -> testNexi());
         findViewById(R.id.button_pos_link).setOnClickListener(v -> PosLink.show(this, restaurantId, backendUrl,
                 cardMode.getCheckedRadioButtonId() != R.id.radio_card_stripe, receiptDevice()));
 
@@ -144,6 +149,7 @@ public class RestaurantSettingsActivity extends BaseActivity {
         boolean sumup = checkedId == R.id.radio_card_sumup;
         findViewById(R.id.group_stripe).setVisibility(stripe ? View.VISIBLE : View.GONE);
         findViewById(R.id.group_sumup).setVisibility(sumup ? View.VISIBLE : View.GONE);
+        findViewById(R.id.group_nexi).setVisibility(checkedId == R.id.radio_card_nexi ? View.VISIBLE : View.GONE);
         findViewById(R.id.text_own_terminal_help).setVisibility(checkedId == R.id.radio_card_own_terminal ? View.VISIBLE : View.GONE);
         if (stripe && backendUrl != null && !stripeStatusLoaded) loadCardPaymentStatus();
         if (sumup && backendUrl != null && !sumupStatusLoaded) loadSumupStatus();
@@ -292,6 +298,53 @@ public class RestaurantSettingsActivity extends BaseActivity {
         return R.string.pos_link_device_acube;
     }
 
+    /** Port the manager typed, or 0 when it isn't a valid port number. */
+    private int nexiPortValue() {
+        try {
+            int port = Integer.parseInt(text(nexiPort));
+            return port > 0 && port <= 65535 ? port : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    // Asks the Nexi terminal for its last result: nothing is paid or printed
+    private void testNexi() {
+        if (!EpsonFiscalPrinter.isLocalAddress(text(nexiIp))) {
+            nexiIp.setError(getString(R.string.nexi_ip_invalid));
+            return;
+        }
+        if (nexiPortValue() == 0) {
+            nexiPort.setError(getString(R.string.nexi_port_invalid));
+            return;
+        }
+        Button test = findViewById(R.id.button_test_nexi);
+        test.setEnabled(false);
+        test.setText(R.string.nexi_testing);
+        NexiEcr terminal = new NexiEcr(text(nexiIp), nexiPortValue(), text(nexiTerminalId), null);
+        new Thread(() -> {
+            String message;
+            try {
+                terminal.lastResult(NexiEcr.QUICK_RESULT_TIMEOUT_MS);
+                message = getString(R.string.nexi_test_ok);
+            } catch (NexiEcr.EcrException e) {
+                // A terminal that confirmed the request but has no saved result yet is reachable too
+                message = e.mayHavePaid ? getString(R.string.nexi_test_ok) : getString(R.string.nexi_test_failed);
+            }
+            final String shown = message;
+            runOnUiThread(() -> {
+                test.setEnabled(true);
+                test.setText(R.string.nexi_test);
+                if (isFinishing()) return;
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.nexi_test)
+                        .setMessage(shown)
+                        .setPositiveButton(R.string.ok, null)
+                        .show();
+            });
+        }).start();
+    }
+
     // Asks the printer for its state, without printing anything
     private void testPrinter() {
         String ip = text(printerIp);
@@ -407,7 +460,11 @@ public class RestaurantSettingsActivity extends BaseActivity {
             if (stored != null) field.getValue().setText(stored);
         }
         cardMode.check(payments.usesSumup() ? R.id.radio_card_sumup
+                : payments.usesNexi() ? R.id.radio_card_nexi
                 : payments.usesOwnCardTerminal() ? R.id.radio_card_own_terminal : R.id.radio_card_stripe);
+        nexiIp.setText(payments.nexiIp);
+        if (payments.nexiPort > 0) nexiPort.setText(String.valueOf(payments.nexiPort));
+        nexiTerminalId.setText(payments.nexiTerminalId);
         showCardMode(cardMode.getCheckedRadioButtonId());
         save.setEnabled(true);
     }
@@ -446,8 +503,22 @@ public class RestaurantSettingsActivity extends BaseActivity {
         }
         updates.put("epson_departments", departments);
         int card = cardMode.getCheckedRadioButtonId();
+        if (card == R.id.radio_card_nexi && !EpsonFiscalPrinter.isLocalAddress(text(nexiIp))) {
+            nexiIp.setError(getString(R.string.nexi_ip_invalid));
+            nexiIp.requestFocus();
+            return;
+        }
+        if (card == R.id.radio_card_nexi && nexiPortValue() == 0) {
+            nexiPort.setError(getString(R.string.nexi_port_invalid));
+            nexiPort.requestFocus();
+            return;
+        }
+        updates.put("nexi_terminal_ip", text(nexiIp));
+        updates.put("nexi_terminal_port", nexiPortValue() > 0 ? String.valueOf(nexiPortValue()) : "");
+        updates.put("nexi_terminal_id", text(nexiTerminalId).replaceAll("\\D", ""));
         updates.put("card_mode", card == R.id.radio_card_own_terminal ? PaymentSettings.CARD_OWN_TERMINAL
-                : card == R.id.radio_card_sumup ? PaymentSettings.CARD_SUMUP : PaymentSettings.CARD_STRIPE);
+                : card == R.id.radio_card_sumup ? PaymentSettings.CARD_SUMUP
+                : card == R.id.radio_card_nexi ? PaymentSettings.CARD_NEXI : PaymentSettings.CARD_STRIPE);
 
         save.setEnabled(false);
         restaurantRef.update(updates)

@@ -234,13 +234,13 @@ public class OrderSummaryActivity extends BaseActivity {
         });
 
         buttonCardPayment.setOnClickListener(v -> {
-            // Tap to Pay and SumUp need the internet; the restaurant's own terminal works on its own
-            if (!paymentSettings.usesOwnCardTerminal() && !hasInternet()) {
+            // Tap to Pay and SumUp need the internet; the restaurant's own or Nexi terminal works without
+            if (!paymentSettings.usesOwnCardTerminal() && !paymentSettings.usesNexi() && !hasInternet()) {
                 showOfflineMessage(getString(R.string.offline_card));
                 return;
             }
             // A separate terminal reads the card: this phone's NFC doesn't matter
-            if (paymentSettings.usesOwnCardTerminal() || paymentSettings.usesSumup()) {
+            if (paymentSettings.usesOwnCardTerminal() || paymentSettings.usesSumup() || paymentSettings.usesNexi()) {
                 if (orderSummaryAdapter.getItemsToPay().isEmpty()) {
                     Toast.makeText(this, getString(R.string.bill_choose_first), Toast.LENGTH_LONG).show();
                     return;
@@ -599,6 +599,8 @@ public class OrderSummaryActivity extends BaseActivity {
                     // 3. PROCEED TO PAYMENT (Call the payment logic method)
                     if (isCard && paymentSettings.usesSumup())
                         payWithSumup(itemsToPay, grandTotal, subTotal, tipAmount);
+                    else if (isCard && paymentSettings.usesNexi())
+                        payWithNexi(itemsToPay, grandTotal, subTotal, tipAmount);
                     else if (isCard && paymentSettings.usesOwnCardTerminal())
                         confirmOwnTerminalPayment(itemsToPay, grandTotal, subTotal, tipAmount);
                     else if (isCard)
@@ -668,6 +670,28 @@ public class OrderSummaryActivity extends BaseActivity {
                                 .show();
                     }
                 });
+    }
+
+    /** Nexi terminal on the restaurant's network: the amount goes to the terminal by itself. */
+    private void payWithNexi(ArrayList<OrderItem> items, double grandTotal, double subTotal, double tipAmount) {
+        hideProgressBar();
+        NexiPayment.start(this, paymentSettings, grandTotal, new NexiPayment.Callback() {
+            @Override
+            public void onPaid() {
+                if (paymentSettings.printsOnEpson()) printOnEpson(items, tipAmount, true);
+                else proceedToCashPayment(items, grandTotal, subTotal, tipAmount, "card");
+            }
+
+            @Override
+            public void onNotPaid(String reason) {
+                if (isFinishing()) return;
+                new MaterialAlertDialogBuilder(OrderSummaryActivity.this)
+                        .setTitle(R.string.nexi_not_paid_title)
+                        .setMessage(reason)
+                        .setPositiveButton(R.string.ok, null)
+                        .show();
+            }
+        });
     }
 
     private void confirmOwnTerminalPayment(ArrayList<OrderItem> items, double grandTotal, double subTotal, double tipAmount) {
