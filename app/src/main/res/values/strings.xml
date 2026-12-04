@@ -488,6 +488,11 @@ Password: %2$s</string>
     <string name="update_progress">Downloading the update… %1$d%%</string>
     <string name="update_opening">Opening the installer…</string>
     <string name="update_download_failed">The update could not be downloaded. Ordrino tries again next time it starts.</string>
+    <string name="update_installing">Installing the update… Android checks it first, which can take a minute. Ordrino then closes: open it again, you stay signed in.</string>
+    <string name="update_hide">Hide</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_done_title">Ordrino was updated</string>
+    <string name="update_done_text">Tap to open it again. You are still signed in.</string>
     <string name="reader_preparing">Getting the card reader ready…</string>
     <string name="reader_start_failed">The card reader could not start: %1$s</string>
     <string name="reader_location_needed">Card payments need the location permission.</string>

@@ -11,10 +11,17 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -48,6 +55,8 @@ public final class UpdateInstaller {
     private static boolean onScreen;
     // "Update?" prompt that came while Ordrino was in the background, shown when it comes back
     private static Intent waitingPrompt;
+    // Install session whose "Update?" prompt is open; -1 when none
+    private static int promptedSession = -1;
 
     private UpdateInstaller() {
     }
@@ -147,10 +156,62 @@ public final class UpdateInstaller {
         }
         try {
             context.startActivity(confirm);
+            promptedSession = prefs(context).getInt(STAGED_SESSION, -1);
         } catch (Exception e) {
             AppLog.e("UpdateInstaller", "Could not show the update prompt", e);
             waitingPrompt = confirm;
         }
+    }
+
+    /**
+     * After "Install" Android first checks the app (Play Protect), which can take a minute without
+     * showing anything: Ordrino shows that the update is on its way until Android is done.
+     * Cancelling the prompt ends the session too (see InstallResultReceiver), closing this again.
+     */
+    private static void showInstalling(Activity activity, int sessionId) {
+        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+        if (installer.getSessionInfo(sessionId) == null) return;
+        View view = activity.getLayoutInflater().inflate(R.layout.dialog_update_progress, null);
+        ((TextView) view.findViewById(R.id.text_update_progress)).setText(R.string.update_installing);
+        AlertDialog dialog;
+        try {
+            dialog = new MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.update_download_title)
+                    .setView(view)
+                    .setCancelable(false)
+                    .setNegativeButton(R.string.update_hide, null)
+                    .show();
+        } catch (Exception e) {
+            AppLog.e("UpdateInstaller", "Installing dialog failed", e);
+            return;
+        }
+        PackageInstaller.SessionCallback callback = new PackageInstaller.SessionCallback() {
+            @Override
+            public void onFinished(int id, boolean success) {
+                // On success Android closes Ordrino anyway
+                if (id == sessionId && dialog.isShowing()) dialog.dismiss();
+            }
+
+            @Override
+            public void onCreated(int id) {
+            }
+
+            @Override
+            public void onBadgingChanged(int id) {
+            }
+
+            @Override
+            public void onActiveChanged(int id, boolean active) {
+            }
+
+            @Override
+            public void onProgressChanged(int id, float progress) {
+            }
+        };
+        installer.registerSessionCallback(callback, new Handler(Looper.getMainLooper()));
+        dialog.setOnDismissListener(d -> installer.unregisterSessionCallback(callback));
+        // Already over while the dialog was being opened
+        if (installer.getSessionInfo(sessionId) == null) dialog.dismiss();
     }
 
     /** Called once from the Application: remembers the visible screen and listens for "screen off". */
@@ -163,14 +224,22 @@ public final class UpdateInstaller {
             public void onActivityResumed(@NonNull Activity activity) {
                 lastScreen = activity.getClass();
                 onScreen = true;
+                // Ordrino is open again: "Ordrino was updated" has done its job
+                androidx.core.app.NotificationManagerCompat.from(activity).cancel(AppUpdatedReceiver.NOTIFICATION_ID);
                 if (waitingPrompt != null) {
                     Intent prompt = waitingPrompt;
                     waitingPrompt = null;
                     try {
                         activity.startActivity(prompt);
+                        promptedSession = prefs(activity).getInt(STAGED_SESSION, -1);
                     } catch (Exception e) {
                         AppLog.e("UpdateInstaller", "Could not show the update prompt", e);
                     }
+                } else if (promptedSession >= 0) {
+                    // Back from the "Update?" prompt
+                    int sessionId = promptedSession;
+                    promptedSession = -1;
+                    showInstalling(activity, sessionId);
                 }
             }
 

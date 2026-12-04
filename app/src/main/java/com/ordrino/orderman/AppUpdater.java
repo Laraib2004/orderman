@@ -107,14 +107,28 @@ public class AppUpdater {
                     .setTitle(R.string.update_title)
                     .setMessage(R.string.update_message)
                     .setCancelable(false)
-                    .setPositiveButton(R.string.update_button,
-                            (dialog, which) -> downloadApk(url, false))
+                    .setPositiveButton(R.string.update_button, (dialog, which) -> {
+                        askForNotifications();
+                        downloadApk(url, false);
+                    })
                     .show();
 
         } catch (Exception e) {
             AppLog.e("AppUpdater",
                     "Dialog failed (activity probably destroyed)", e);
         }
+    }
+
+    /**
+     * Android 13+ shows "Ordrino was updated, tap to open" (AppUpdatedReceiver) only with this
+     * permission; the system asks once, the download goes on meanwhile.
+     */
+    private void askForNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return;
+        if (androidx.core.content.ContextCompat.checkSelfPermission(activity, android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        androidx.core.app.ActivityCompat.requestPermissions(activity,
+                new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 0);
     }
 
     /** True while this version is still being downloaded (e.g. the app was reopened meanwhile). */

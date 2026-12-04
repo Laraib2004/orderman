@@ -414,6 +414,11 @@
     <string name="update_progress">Update wird heruntergeladen… %1$d%%</string>
     <string name="update_opening">Installation wird geöffnet…</string>
     <string name="update_download_failed">Das Update konnte nicht heruntergeladen werden. Ordrino versucht es beim nächsten Start noch einmal.</string>
+    <string name="update_installing">Update wird installiert… Android prüft es zuerst, das kann eine Minute dauern. Danach schließt sich Ordrino: Öffne es wieder, du bleibst angemeldet.</string>
+    <string name="update_hide">Ausblenden</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_done_title">Ordrino wurde aktualisiert</string>
+    <string name="update_done_text">Tippe, um es wieder zu öffnen. Du bist weiterhin angemeldet.</string>
     <string name="reader_preparing">Kartenleser wird vorbereitet…</string>
     <string name="reader_start_failed">Der Kartenleser konnte nicht starten: %1$s</string>
     <string name="reader_location_needed">Für Kartenzahlungen wird die Standortberechtigung gebraucht.</string>
