@@ -636,4 +636,9 @@ Difference: %4$s. Usually receipts or voids made directly on the printer.</strin
     <string name="closing_printer_title">%1$s · since the last closing</string>
     <string name="closing_confirm_printer">Printer: %1$s</string>
     <string name="ticket_printer_test_ok">The printer answered and printed a test ticket. Order tickets will print on it.</string>
+    <!-- Change slips printed at the station (TicketChanges, PrintHub) -->
+    <string name="ticket_change_banner">CHANGE</string>
+    <string name="ticket_change_cancel">CANCEL %1$d x %2$s</string>
+    <string name="ticket_change_add">ADD %1$d x %2$s</string>
+    <string name="ticket_change_moved">MOVED to table %1$d: %2$d x %3$s</string>
 </resources>

@@ -584,4 +584,9 @@ Differenza: %4$s. Di solito scontrini o storni fatti direttamente sulla stampant
     <string name="closing_printer_title">%1$s · dall\'ultima chiusura</string>
     <string name="closing_confirm_printer">Stampante: %1$s</string>
     <string name="ticket_printer_test_ok">La stampante ha risposto e ha stampato una comanda di prova. Le comande verranno stampate qui.</string>
+    <!-- Change slips printed at the station (TicketChanges, PrintHub) -->
+    <string name="ticket_change_banner">VARIAZIONE</string>
+    <string name="ticket_change_cancel">ANNULLA %1$d x %2$s</string>
+    <string name="ticket_change_add">AGGIUNGI %1$d x %2$s</string>
+    <string name="ticket_change_moved">SPOSTA al tavolo %1$d: %2$d x %3$s</string>
 </resources>

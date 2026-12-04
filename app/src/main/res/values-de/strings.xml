@@ -584,4 +584,9 @@ Differenz: %4$s. Meist Belege oder Stornos direkt am Drucker.</string>
     <string name="closing_printer_title">%1$s · seit dem letzten Abschluss</string>
     <string name="closing_confirm_printer">Drucker: %1$s</string>
     <string name="ticket_printer_test_ok">Der Drucker hat geantwortet und einen Testbon gedruckt. Die Bons werden auf ihm gedruckt.</string>
+    <!-- Change slips printed at the station (TicketChanges, PrintHub) -->
+    <string name="ticket_change_banner">ÄNDERUNG</string>
+    <string name="ticket_change_cancel">STORNO %1$d x %2$s</string>
+    <string name="ticket_change_add">DAZU %1$d x %2$s</string>
+    <string name="ticket_change_moved">AN TISCH %1$d: %2$d x %3$s</string>
 </resources>

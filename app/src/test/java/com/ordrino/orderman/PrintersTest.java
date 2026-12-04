@@ -56,6 +56,26 @@ public class PrintersTest {
     }
 
     @Test
+    public void changeSlipStandsOutAndListsEachChange() {
+        String xml = TicketPrinter.changeXml("VARIAZIONE", "TAVOLO 5", "Cucina · 20:31",
+                Arrays.asList("ANNULLA 1 x Gulasch", "SPOSTA al tavolo 6: 2 x Spritz (senza ghiaccio)"));
+        assertTrue(xml.contains("<text reverse=\"true\" width=\"2\" height=\"2\" em=\"true\"> VARIAZIONE &#10;</text>"));
+        assertTrue(xml.contains(">TAVOLO 5&#10;</text>"));
+        assertTrue(xml.contains(">ANNULLA 1 x Gulasch&#10;</text>"));
+        assertTrue(xml.contains(">SPOSTA al tavolo 6: 2 x Spritz (senza ghiaccio)&#10;</text>"));
+        assertTrue(xml.endsWith("<cut type=\"feed\"/></epos-print>"));
+    }
+
+    @Test
+    public void noChangeSlipWithoutPaperOrPrinter() {
+        Order printed = new Order();
+        printed.setPrintedAt(new java.util.Date());
+        // The restaurant has no ticket printers
+        assertFalse(TicketChanges.needsSlip(printed, Station.KITCHEN, PaymentSettings.defaults()));
+        assertFalse(TicketChanges.needsSlip(null, Station.KITCHEN, PaymentSettings.defaults()));
+    }
+
+    @Test
     public void ticketShowsTableDishesAndNotes() {
         OrderItem spritz = new OrderItem("m1", "Spritz", 6, 2, "Drink", "Drink", "New");
         spritz.setNote("senza ghiaccio");

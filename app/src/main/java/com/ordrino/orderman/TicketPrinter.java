@@ -39,6 +39,27 @@ final class TicketPrinter {
         return xml.toString();
     }
 
+    /**
+     * A change slip: a reversed "CHANGE" banner so it isn't mistaken for a new order, the
+     * table, the station and time, then one line per change ("CANCEL 1 x Gulasch").
+     */
+    static String changeXml(String banner, String title, String subtitle, List<String> lines) {
+        StringBuilder xml = new StringBuilder();
+        xml.append("<epos-print xmlns=\"http://www.epson-pos.com/schemas/2011/03/epos-print\">");
+        xml.append("<text lang=\"en\" smooth=\"true\"/>");
+        xml.append("<text reverse=\"true\" width=\"2\" height=\"2\" em=\"true\"> ").append(text(banner))
+                .append(" &#10;</text>");
+        xml.append("<text reverse=\"false\" width=\"2\" height=\"2\" em=\"true\">").append(text(title)).append("&#10;</text>");
+        xml.append("<text width=\"1\" height=\"1\" em=\"false\">").append(text(subtitle)).append("&#10;")
+                .append(LINE).append("&#10;</text>");
+        for (String line : lines) {
+            xml.append("<text width=\"2\" height=\"1\" em=\"true\">").append(text(line)).append("&#10;</text>");
+        }
+        xml.append("<text width=\"1\" height=\"1\" em=\"false\">").append(LINE).append("&#10;</text>");
+        xml.append("<feed line=\"3\"/><cut type=\"feed\"/></epos-print>");
+        return xml.toString();
+    }
+
     static String testXml(String text) {
         return "<epos-print xmlns=\"http://www.epson-pos.com/schemas/2011/03/epos-print\">"
                 + "<text lang=\"en\" smooth=\"true\"/><text width=\"2\" height=\"2\">" + text(text) + "&#10;</text>"

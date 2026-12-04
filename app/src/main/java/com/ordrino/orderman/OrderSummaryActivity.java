@@ -40,6 +40,7 @@ import com.google.firebase.firestore.Transaction;
 import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -541,6 +542,11 @@ public class OrderSummaryActivity extends BaseActivity {
                 movedTicket.setPrintedAt(sourceTicket.getPrintedAt() != null ? sourceTicket.getPrintedAt() : new Date());
                 transaction.set(movedRef, movedTicket);
                 transaction.update(destTableDocRef, Tickets.activeField(station), movedRef.getId());
+                // The station has the ticket on paper: print that these dishes go to another table
+                if (TicketChanges.needsSlip(sourceTicket, station, paymentSettings)) {
+                    TicketChanges.add(transaction, restaurantDocRef.collection(TicketChanges.COLLECTION), station,
+                            tableNumber, destinationTable.getNumber(), moved.getValue());
+                }
             }
             // Save each changed source ticket once
             List<DocumentReference> written = new ArrayList<>();
@@ -1079,13 +1085,24 @@ public class OrderSummaryActivity extends BaseActivity {
                     tableUpdates.put("totalPrice", tableTotal);
                     if (tableTotal == 0.0) tableUpdates.put("status", "Available");
 
+                    CollectionReference printJobs = restaurantDocRef.collection(TicketChanges.COLLECTION);
                     if (delta < 0) {
                         // Cancelled units: stop the station from preparing them
-                        if (ticket != null && Tickets.take(ticket, line.lineKey(), -delta) > 0) {
+                        int taken = ticket != null ? Tickets.take(ticket, line.lineKey(), -delta) : 0;
+                        if (taken > 0) {
                             Tickets.write(transaction, ticketRef, ticket);
+                            // The station has the ticket on paper: print what is cancelled
+                            if (TicketChanges.needsSlip(ticket, station, paymentSettings)) {
+                                TicketChanges.add(transaction, printJobs, station, tableNumber, null,
+                                        Collections.singletonList(TicketChanges.line(line, -taken)));
+                            }
                         }
                     } else if (ticket != null && Tickets.add(ticket, line.lineKey(), delta)) {
                         Tickets.write(transaction, ticketRef, ticket);
+                        if (TicketChanges.needsSlip(ticket, station, paymentSettings)) {
+                            TicketChanges.add(transaction, printJobs, station, tableNumber, null,
+                                    Collections.singletonList(TicketChanges.line(line, delta)));
+                        }
                     } else {
                         // Nothing pending for this line: send the extra units as a new ticket
                         List<OrderItem> extra = new ArrayList<>();
