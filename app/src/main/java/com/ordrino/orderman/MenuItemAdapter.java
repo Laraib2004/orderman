@@ -1,11 +1,13 @@
 package com.ordrino.orderman;
 
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button; // Import Button
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.firebase.ui.common.ChangeEventType;
 import com.firebase.ui.firestore.FirestoreRecyclerAdapter;
@@ -16,6 +18,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,9 +34,32 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     // menuItemId -> notes of the units being added, e.g. "1 × lactose intolerant"
     private final Map<String, String> notes = new HashMap<>();
     private Runnable onDataChanged;
-    // Display position -> position in the loaded menu: only items matching the search, sorted
-    // (see showItems)
+    // Display position -> position in the loaded menu: first a copy of the dishes in this order,
+    // then the items matching the search, sorted (see showItems)
     private final List<Integer> order = new ArrayList<>();
+    // How many of the first rows are those copies
+    private int orderedCount;
+    private RecyclerView recyclerView;
+    // A finger is on the list: rows must not move under it (holding + would slide off the button),
+    // so a dish added meanwhile goes to the top when the finger lifts
+    private boolean touching;
+    private boolean showItemsOnRelease;
+    private final RecyclerView.OnItemTouchListener releaseWatcher = new RecyclerView.SimpleOnItemTouchListener() {
+        @Override
+        public boolean onInterceptTouchEvent(@NonNull RecyclerView view, @NonNull MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                touching = true;
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                touching = false;
+                if (showItemsOnRelease) {
+                    showItemsOnRelease = false;
+                    view.post(MenuItemAdapter.this::showItems);
+                }
+            }
+            return false;
+        }
+    };
 
     /** Order of the categories while taking an order: main dishes first, drinks last. */
     static final List<String> CATEGORY_ORDER = Arrays.asList(
@@ -49,21 +75,74 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
         setHasStableIds(true); // Crucial for "Inconsistency detected" errors
     }
 
-    /** The items matching the search, by category (see CATEGORY_ORDER), then by name. */
+    /**
+     * The dishes in this order at the top, then the items matching the search, both by category
+     * (see CATEGORY_ORDER), then by name. Ordered dishes also stay in their place below, so the
+     * list doesn't jump away from the waiter's finger.
+     */
     private void showItems() {
-        order.clear();
-        for (int i = 0; i < getSnapshots().size(); i++) {
-            if (matchesSearch(getSnapshots().get(i))) order.add(i);
+        // Keep the rows the waiter is looking at in place when a dish is added at the top
+        long anchorId = RecyclerView.NO_ID;
+        int anchorTop = 0;
+        LinearLayoutManager layout = recyclerView != null && recyclerView.getLayoutManager() instanceof LinearLayoutManager
+                ? (LinearLayoutManager) recyclerView.getLayoutManager() : null;
+        if (layout != null && recyclerView.getChildCount() > 0) {
+            View first = recyclerView.getChildAt(0);
+            int position = recyclerView.getChildAdapterPosition(first);
+            // At the very top the new dish should come into view, so nothing to keep
+            if (position > 0 || first.getTop() < recyclerView.getPaddingTop()) {
+                anchorId = recyclerView.getChildItemId(first);
+                anchorTop = first.getTop() - recyclerView.getPaddingTop();
+            }
         }
-        order.sort((a, b) -> {
+
+        List<Integer> ordered = new ArrayList<>();
+        List<Integer> matching = new ArrayList<>();
+        for (int i = 0; i < getSnapshots().size(); i++) {
+            MenuItem item = getSnapshots().get(i);
+            Integer quantity = itemQuantities.get(item.getId());
+            if (quantity != null && quantity > 0) ordered.add(i);
+            if (matchesSearch(item)) matching.add(i);
+        }
+        Comparator<Integer> byMenu = (a, b) -> {
             MenuItem first = getSnapshots().get(a), second = getSnapshots().get(b);
             int byCategory = categoryRank(first.getCategory()) - categoryRank(second.getCategory());
             if (byCategory != 0) return byCategory;
             String firstName = first.getName() != null ? first.getName() : "";
             String secondName = second.getName() != null ? second.getName() : "";
             return firstName.compareToIgnoreCase(secondName);
-        });
+        };
+        ordered.sort(byMenu);
+        matching.sort(byMenu);
+        order.clear();
+        order.addAll(ordered);
+        order.addAll(matching);
+        orderedCount = ordered.size();
         notifyDataSetChanged();
+
+        if (anchorId != RecyclerView.NO_ID) {
+            for (int position = 0; position < order.size(); position++) {
+                if (getItemId(position) == anchorId) {
+                    layout.scrollToPositionWithOffset(position, anchorTop);
+                    break;
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        this.recyclerView = recyclerView;
+        recyclerView.addOnItemTouchListener(releaseWatcher);
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView);
+        recyclerView.removeOnItemTouchListener(releaseWatcher);
+        this.recyclerView = null;
+        touching = false;
     }
 
     // FirebaseUI empties the loaded menu when listening stops, so the positions in `order` are
@@ -71,6 +150,7 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     @Override
     public void startListening() {
         order.clear();
+        orderedCount = 0;
         super.startListening();
     }
 
@@ -78,6 +158,7 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
     public void stopListening() {
         super.stopListening();
         order.clear();
+        orderedCount = 0;
         notifyDataSetChanged();
     }
 
@@ -105,7 +186,8 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
         }
         MenuItem item = getItem(position);
         if (item != null && item.getId() != null) {
-            return item.getId().hashCode();
+            // The copy at the top is a row of its own
+            return position < orderedCount ? ("ordered:" + item.getId()).hashCode() : item.getId().hashCode();
         }
         return RecyclerView.NO_ID;
     }
@@ -147,9 +229,9 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
         if (onDataChanged != null) onDataChanged.run();
     }
 
-    /** Number of items currently shown, after the search filter. */
+    /** Number of items matching the search (not counting the dishes in this order at the top). */
     public int getVisibleCount() {
-        return getItemCount();
+        return Math.max(0, getItemCount() - orderedCount);
     }
 
     public void setOnDataChangedListener(Runnable onDataChanged) {
@@ -183,19 +265,19 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
 
     // Method to update a specific item's quantity in the adapter's internal map
     public void updateItemQuantity(String menuItemId, int quantity) {
+        Integer before = itemQuantities.get(menuItemId);
         itemQuantities.put(menuItemId, quantity);
-        // Find the position of the item and notify adapter to re-bind it
-        // This is not efficient for large lists, but acceptable for typical menu sizes.
-        // For better performance, consider diffing utilities or more targeted updates.
-        int position = -1;
-        for (int i = 0; i < getItemCount(); i++) {
-            if (getItem(i).getId().equals(menuItemId)) {
-                position = i;
-                break;
+        if ((before != null && before > 0) != (quantity > 0)) {
+            // Added to or gone from this order: the copies at the top change
+            if (!touching) {
+                showItems();
+                return;
             }
+            showItemsOnRelease = true;
         }
-        if (position != -1) {
-            notifyItemChanged(position);
+        // The dish's row and its copy at the top
+        for (int i = 0; i < getItemCount(); i++) {
+            if (getItem(i).getId().equals(menuItemId)) notifyItemChanged(i);
         }
     }
 
@@ -262,6 +344,9 @@ public class MenuItemAdapter extends FirestoreRecyclerAdapter<MenuItem, MenuItem
                     listener.onMinusClick(menuItem, position, currentQuantity);
                 }
             });
+            // Holding + or - keeps adding or removing
+            HoldToRepeat.attach(buttonPlus);
+            HoldToRepeat.attach(buttonMinus);
             // Remove the old itemView.setOnClickListener if it was here, as it's no longer used for adding items.
         }
     }
