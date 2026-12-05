@@ -628,7 +628,7 @@ Difference: %4$s. Usually receipts or voids made directly on the printer.</strin
     <string name="print_hub_on">Order tickets print from this device: on</string>
     <string name="print_hub_off">Order tickets print from this device: off</string>
     <string name="print_hub_start_title">Print order tickets from this device?</string>
-    <string name="print_hub_start_message">While Ordrino is open here, every new order is printed at its station. Switch it on on ONE device only, e.g. the tablet at the counter, and keep it on the restaurant\'s Wi-Fi.</string>
+    <string name="print_hub_start_message">Every new order is printed at its station, also while the screen is off or Ordrino is in the background (a notification shows it is on). Switch it on on ONE device only, e.g. the tablet at the counter: keep it plugged in and on the restaurant\'s Wi-Fi. It warns you when a printer runs out of paper.</string>
     <string name="print_hub_start">Print here</string>
     <string name="print_hub_stop_title">Stop printing order tickets here?</string>
     <string name="print_hub_stop_message">New orders are then only shown on the screens, unless another device prints them.</string>
@@ -641,4 +641,24 @@ Difference: %4$s. Usually receipts or voids made directly on the printer.</strin
     <string name="ticket_change_cancel">CANCEL %1$d x %2$s</string>
     <string name="ticket_change_add">ADD %1$d x %2$s</string>
     <string name="ticket_change_moved">MOVED to table %1$d: %2$d x %3$s</string>
+    <!-- Print hub in the background, printer problems (PrintHubService) -->
+    <string name="print_hub_channel">Order ticket printing</string>
+    <string name="printer_alert_channel">Printer problems</string>
+    <string name="print_hub_running">Printing order tickets</string>
+    <string name="print_hub_all_ok">All ticket printers are working.</string>
+    <string name="print_hub_problem_line">%1$s: %2$s</string>
+    <string name="printer_paper_out">out of paper</string>
+    <string name="printer_cover_open">cover open</string>
+    <string name="printer_alert_paper_out_title">%1$s printer: out of paper</string>
+    <string name="printer_alert_paper_out_text">Put in a new paper roll and close the cover. The waiting tickets (%1$d) then print by themselves.</string>
+    <string name="printer_alert_problem_title">%1$s printer is not printing</string>
+    <string name="printer_alert_problem_text">%1$s Waiting tickets (%2$d) print by themselves once it works again.</string>
+    <string name="printer_alert_paper_low_title">%1$s printer: paper running low</string>
+    <string name="printer_alert_paper_low_text">Have a new paper roll ready.</string>
+    <string name="ticket_reprint_banner">REPRINT</string>
+    <string name="ticket_reprint_note">If part of this ticket already came out: make this order only once.</string>
+    <string name="print_hub_notifications_needed">Allow notifications so this device can warn you when a ticket printer runs out of paper.</string>
+    <string name="epson_paper_out_title">The printer is out of paper</string>
+    <string name="epson_paper_out_message">The receipt was NOT issued.\n\nPut in a new paper roll, close the cover and press \"No, print again\". A cut-off receipt is cancelled by the printer, so it is not counted twice.\n\nOnly if a complete receipt with its number came out, press \"Yes, it printed\".</string>
+    <string name="epson_paper_low">%1$s: the paper is running low. Have a new roll ready.</string>
 </resources>

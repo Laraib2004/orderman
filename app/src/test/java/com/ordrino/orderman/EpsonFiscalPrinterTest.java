@@ -69,6 +69,28 @@ public class EpsonFiscalPrinterTest {
     }
 
     @Test
+    public void paperOutAndPaperLowAreRecognised() {
+        // Ticket printer (ePOS-Print): paper out, and printed with the roll nearly finished (bit 0x00020000)
+        EpsonFiscalPrinter.Result out = EpsonFiscalPrinter.parse("<response xmlns=\"http://www.epson-pos.com/schemas/2011/03/epos-print\" "
+                + "success=\"false\" code=\"EPTR_REC_EMPTY\" status=\"252641308\" battery=\"0\" />");
+        assertTrue(out.paperOut());
+        assertEquals("252641308", out.status);
+        EpsonFiscalPrinter.Result low = EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"131074\" battery=\"0\"/>");
+        assertTrue(low.success);
+        assertTrue(low.paperLow());
+        assertFalse(EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"2\" battery=\"0\"/>").paperLow());
+        // Fiscal printer: out of paper or cover open, and paper low as printerStatus 2xxxx
+        EpsonFiscalPrinter.Result fiscalOut = EpsonFiscalPrinter.parse("<response success=\"false\" code=\"EPTR_REC_EMPTY\" status=\"3\">"
+                + "<addInfo><lastCommand>88</lastCommand><printerStatus>30110</printerStatus></addInfo></response>");
+        assertTrue(fiscalOut.paperOut());
+        assertFalse(fiscalOut.paperLow());
+        assertTrue(EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"2\"><addInfo>"
+                + "<printerStatus>20010</printerStatus></addInfo></response>").paperLow());
+        assertFalse(EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"2\"><addInfo>"
+                + "<printerStatus>00010</printerStatus></addInfo></response>").paperLow());
+    }
+
+    @Test
     public void receiptAnswerGivesNumberClosingAndSerial() {
         EpsonFiscalPrinter.Result result = EpsonFiscalPrinter.parse("<response success=\"true\" code=\"\" status=\"2\">"
                 + "<addInfo><elementList>lastCommand,printerStatus,fiscalReceiptNumber,fiscalReceiptAmount,zRepNumber,serialNumber</elementList>"

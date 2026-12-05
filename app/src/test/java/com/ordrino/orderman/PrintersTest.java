@@ -87,5 +87,16 @@ public class PrintersTest {
         assertTrue(xml.contains("&gt; senza ghiaccio&#10;"));
         assertTrue(xml.contains("1 x Pizza &lt;Diavola&gt; &amp; co"));
         assertTrue(xml.endsWith("<cut type=\"feed\"/></epos-print>"));
+        assertFalse(xml.contains("reverse=\"true\""));
+    }
+
+    @Test
+    public void reprintAfterPaperOutIsMarked() {
+        OrderItem gulasch = new OrderItem("m1", "Gulasch", 14, 1, "Main", "Food", "New");
+        String xml = TicketPrinter.ticketXml("RISTAMPA", "La stampa precedente si è interrotta",
+                "TAVOLO 5", "Cucina · 20:15", Arrays.asList(gulasch));
+        assertTrue(xml.contains("<text reverse=\"true\" width=\"2\" height=\"2\" em=\"true\"> RISTAMPA &#10;</text>"));
+        assertTrue(xml.indexOf("RISTAMPA") < xml.indexOf("TAVOLO 5"));
+        assertTrue(xml.contains(">1 x Gulasch&#10;</text>"));
     }
 }

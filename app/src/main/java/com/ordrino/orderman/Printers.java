@@ -123,7 +123,22 @@ final class Printers {
     }
 
     static void setPrintHub(Context context, String restaurantId, boolean hub) {
-        prefs(context).edit().putBoolean("hub_" + restaurantId, hub).apply();
+        SharedPreferences.Editor edit = prefs(context).edit().putBoolean("hub_" + restaurantId, hub);
+        if (hub) {
+            edit.putString("hub_restaurant", restaurantId);
+        } else if (restaurantId.equals(hubRestaurant(context))) {
+            edit.remove("hub_restaurant");
+        }
+        edit.apply();
+    }
+
+    /**
+     * The restaurant this device prints tickets for, so the print hub can start again by itself
+     * (after a restart of the phone or an update); null when it isn't a print hub.
+     */
+    static String hubRestaurant(Context context) {
+        String restaurantId = prefs(context).getString("hub_restaurant", null);
+        return restaurantId != null && isPrintHub(context, restaurantId) ? restaurantId : null;
     }
 
     private static SharedPreferences prefs(Context context) {

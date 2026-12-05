@@ -758,29 +758,34 @@ public class OrderSummaryActivity extends BaseActivity {
             } catch (Exception e) {
                 result = null;
                 final String reason = EpsonFiscalPrinter.describe(this, e);
-                runOnUiThread(() -> epsonFailed(printer, items, tipAmount, card, via, reason));
+                runOnUiThread(() -> epsonFailed(printer, items, tipAmount, card, via, reason, false));
                 return;
             }
             final EpsonFiscalPrinter.Result printed = result;
             runOnUiThread(() -> {
                 if (printed.success) {
                     hideProgressBar();
-                    Toast.makeText(this, R.string.epson_paid_printing, Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, printed.paperLow()
+                            ? getString(R.string.epson_paper_low, Printers.label(printer))
+                            : getString(R.string.epson_paid_printing), Toast.LENGTH_LONG).show();
                     finalizeSelectedItemsPayment(createItemsToPayQuantitiesMap(items),
                             Sale.epson(printer.id, card, via, Sale.itemsTotal(items), tipAmount, printed.info));
                 } else {
-                    epsonFailed(printer, items, tipAmount, card, via, printed.message(this));
+                    epsonFailed(printer, items, tipAmount, card, via, printed.message(this), printed.paperOut());
                 }
             });
         }).start();
     }
 
     private void epsonFailed(Printers.Fiscal printer, ArrayList<OrderItem> items, double tipAmount, boolean card,
-                             String via, String reason) {
+                             String via, String reason, boolean paperOut) {
         hideProgressBar();
+        // Out of paper (very common): the printer said so, the receipt was not issued. The next
+        // print first cancels the cut-off receipt on the printer, so printing again is safe.
         new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.epson_check_title)
-                .setMessage(getString(R.string.epson_check_message, reason))
+                .setTitle(paperOut ? R.string.epson_paper_out_title : R.string.epson_check_title)
+                .setMessage(paperOut ? getString(R.string.epson_paper_out_message)
+                        : getString(R.string.epson_check_message, reason))
                 .setCancelable(false)
                 .setPositiveButton(R.string.epson_print_again, (d, w) -> printOnEpson(items, tipAmount, card, via))
                 // Paper came out, or the money is taken and staff print it on the till by hand.

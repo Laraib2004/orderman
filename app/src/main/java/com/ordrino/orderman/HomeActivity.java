@@ -174,10 +174,15 @@ public class HomeActivity extends AppCompatActivity {
     // away as soon as the manager adds or removes printers
     private com.google.firebase.firestore.ListenerRegistration settingsListener;
 
+    // The hub button also says when a ticket printer is out of paper
+    private final Runnable hubStatus = this::showHubStatus;
+    private boolean stationsHavePrinters;
+
     @Override
     protected void onStart() {
         super.onStart();
         if (restaurantId == null) return;
+        PrintHub.watch(hubStatus);
         settingsListener = FirebaseFirestore.getInstance().collection("restaurants").document(restaurantId)
                 .addSnapshotListener((doc, e) -> {
                     if (doc != null && doc.exists() && !isFinishing()) showPrinterButtons(PaymentSettings.from(doc));
@@ -186,6 +191,7 @@ public class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        PrintHub.unwatch(hubStatus);
         if (settingsListener != null) settingsListener.remove();
         settingsListener = null;
         super.onStop();
@@ -212,32 +218,62 @@ public class HomeActivity extends AppCompatActivity {
 
         // Only when orders go to a printer: at least one station has a ticket printer
         TextView hub = findViewById(R.id.button_print_hub);
-        if (settings.stationPrinters.isEmpty()) {
+        stationsHavePrinters = !settings.stationPrinters.isEmpty();
+        if (!stationsHavePrinters) {
             hub.setVisibility(View.GONE);
         } else {
-            hub.setText(Printers.isPrintHub(this, restaurantId) ? R.string.print_hub_on : R.string.print_hub_off);
-            hub.setOnClickListener(v -> askPrintHub(hub));
+            hub.setOnClickListener(v -> askPrintHub());
             hub.setVisibility(View.VISIBLE);
+            showHubStatus();
         }
-        PrintHub.update(this, restaurantId);
+        PrintHubService.sync(this, restaurantId, stationsHavePrinters);
     }
 
-    private void askPrintHub(TextView hub) {
+    /** "Order tickets print from this device: on", and below it any printer that doesn't print. */
+    private void showHubStatus() {
+        TextView hub = findViewById(R.id.button_print_hub);
+        if (hub == null || isFinishing()) return;
+        boolean on = Printers.isPrintHub(this, restaurantId);
+        StringBuilder text = new StringBuilder(getString(on ? R.string.print_hub_on : R.string.print_hub_off));
+        boolean problem = false;
+        if (on) {
+            for (PrintHub.StationStatus station : PrintHub.status()) {
+                if (station.problem == null) continue;
+                problem = true;
+                text.append('\n').append(getString(R.string.print_hub_problem_line,
+                        getString(Station.label(station.station)), station.problem));
+            }
+        }
+        hub.setText(text);
+        if (hubColor == null) hubColor = hub.getTextColors();
+        if (problem) hub.setTextColor(getColor(R.color.danger)); else hub.setTextColor(hubColor);
+    }
+
+    private android.content.res.ColorStateList hubColor;
+
+    private void askPrintHub() {
         boolean on = Printers.isPrintHub(this, restaurantId);
         new MaterialAlertDialogBuilder(this)
                 .setTitle(on ? R.string.print_hub_stop_title : R.string.print_hub_start_title)
                 .setMessage(on ? R.string.print_hub_stop_message : R.string.print_hub_start_message)
                 .setPositiveButton(on ? R.string.print_hub_stop : R.string.print_hub_start, (d, w) -> {
                     Printers.setPrintHub(this, restaurantId, !on);
-                    hub.setText(!on ? R.string.print_hub_on : R.string.print_hub_off);
-                    PrintHub.update(this, restaurantId);
+                    PrintHubService.sync(this, restaurantId, stationsHavePrinters);
+                    showHubStatus();
+                    // Without notifications the hub can't warn about a printer out of paper
+                    if (!on && android.os.Build.VERSION.SDK_INT >= 33
+                            && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        Toast.makeText(this, R.string.print_hub_notifications_needed, Toast.LENGTH_LONG).show();
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 41);
+                    }
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
     private void signOut() {
-        PrintHub.stop();
+        PrintHubService.stop(this);
         FirebaseAuth.getInstance().signOut();
         Intent intent = new Intent(this, LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);

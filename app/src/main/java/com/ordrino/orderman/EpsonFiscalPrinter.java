@@ -196,16 +196,38 @@ public final class EpsonFiscalPrinter {
          * fiscalReceiptAmount and, after a closing, dailyAmount. Empty when it sent nothing.
          */
         public final Map<String, String> info;
+        /** The response's status attribute: a number, e.g. ticket printers' ASB bits. "" if none. */
+        public final String status;
 
-        Result(boolean success, int messageRes, String code, Map<String, String> info) {
+        Result(boolean success, int messageRes, String code, Map<String, String> info, String status) {
             this.success = success;
             this.messageRes = messageRes;
             this.code = code;
             this.info = info;
+            this.status = status;
         }
 
         public String message(Context context) {
             return context.getString(messageRes, code);
+        }
+
+        /** The printer has no paper (or, for fiscal printers, also an open cover or offline). */
+        public boolean paperOut() {
+            return !success && "EPTR_REC_EMPTY".equals(code);
+        }
+
+        /**
+         * The roll is almost finished. Ticket printers set bit 0x00020000 ("roll paper near end")
+         * in status; fiscal printers report it as the first digit 2 of printerStatus.
+         */
+        public boolean paperLow() {
+            String fiscal = info.get("printerStatus");
+            if (fiscal != null && fiscal.startsWith("2")) return true;
+            try {
+                return (Long.parseLong(status.trim()) & 0x00020000L) != 0;
+            } catch (NumberFormatException e) {
+                return false;
+            }
         }
     }
 
@@ -228,16 +250,18 @@ public final class EpsonFiscalPrinter {
     // The answer looks like <response success="true" code="" status="2"><addInfo>...</addInfo></response>
     static Result parse(String response) {
         Matcher success = Pattern.compile("<response[^>]*success=\"(true|false)\"").matcher(response);
-        if (!success.find()) return new Result(false, R.string.epson_unknown_answer, "", new HashMap<>());
+        Matcher statusAttribute = Pattern.compile("<response[^>]*\\sstatus=\"([^\"]*)\"").matcher(response);
+        String status = statusAttribute.find() ? statusAttribute.group(1) : "";
+        if (!success.find()) return new Result(false, R.string.epson_unknown_answer, "", new HashMap<>(), status);
         Map<String, String> info = new HashMap<>();
         Matcher field = Pattern.compile("<(\\w+)>([^<]*)</\\1>").matcher(response);
         while (field.find()) {
             if (!"elementList".equals(field.group(1))) info.put(field.group(1), field.group(2).trim());
         }
-        if ("true".equals(success.group(1))) return new Result(true, R.string.epson_test_ok, "", info);
+        if ("true".equals(success.group(1))) return new Result(true, R.string.epson_test_ok, "", info, status);
         Matcher code = Pattern.compile("code=\"([^\"]*)\"").matcher(response);
         String reason = code.find() ? code.group(1) : "";
-        return new Result(false, explain(reason), reason, info);
+        return new Result(false, explain(reason), reason, info, status);
     }
 
     /** An amount as the printer writes it ("1.332,33") in cents, or null if there is none. */
@@ -256,6 +280,7 @@ public final class EpsonFiscalPrinter {
             case "PRINTER ERROR": // with a space, as the printer sends it
             case "PRINTER_ERROR": return R.string.epson_error;
             case "EPTR_REC_EMPTY": return R.string.epson_paper_cover_offline;
+            case "EPTR_COVER_OPEN": return R.string.epson_paper_cover_offline; // ticket printers
             case "FP_NO_ANSWER":
             case "LAN_TIME_OUT": return R.string.epson_did_not_answer;
             case "": return R.string.epson_refused;

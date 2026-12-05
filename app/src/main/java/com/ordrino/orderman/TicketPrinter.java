@@ -19,9 +19,24 @@ final class TicketPrinter {
 
     /** One ticket: a big table header, the station and time, then each dish with its note. */
     static String ticketXml(String title, String subtitle, List<OrderItem> items) {
+        return ticketXml(null, null, title, subtitle, items);
+    }
+
+    /**
+     * A ticket printed again because the paper ran out (or the printer stopped) in the middle of
+     * it: a reversed banner and a note on top, so the kitchen doesn't make the order twice.
+     */
+    static String ticketXml(String reprintBanner, String reprintNote, String title, String subtitle,
+                            List<OrderItem> items) {
         StringBuilder xml = new StringBuilder();
         xml.append("<epos-print xmlns=\"http://www.epson-pos.com/schemas/2011/03/epos-print\">");
         xml.append("<text lang=\"en\" smooth=\"true\"/>");
+        if (reprintBanner != null) {
+            xml.append("<text reverse=\"true\" width=\"2\" height=\"2\" em=\"true\"> ").append(text(reprintBanner))
+                    .append(" &#10;</text>");
+            xml.append("<text reverse=\"false\" width=\"1\" height=\"1\" em=\"true\">").append(text(reprintNote))
+                    .append("&#10;</text>");
+        }
         xml.append("<text width=\"2\" height=\"2\" em=\"true\">").append(text(title)).append("&#10;</text>");
         xml.append("<text width=\"1\" height=\"1\" em=\"false\">").append(text(subtitle)).append("&#10;")
                 .append(LINE).append("&#10;</text>");

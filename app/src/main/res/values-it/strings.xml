@@ -576,7 +576,7 @@ Differenza: %4$s. Di solito scontrini o storni fatti direttamente sulla stampant
     <string name="print_hub_on">Le comande si stampano da questo dispositivo: sì</string>
     <string name="print_hub_off">Le comande si stampano da questo dispositivo: no</string>
     <string name="print_hub_start_title">Stampare le comande da questo dispositivo?</string>
-    <string name="print_hub_start_message">Finché Ordrino è aperto qui, ogni nuovo ordine viene stampato alla sua postazione. Attivalo su UN solo dispositivo, es. il tablet al banco, e tienilo sul Wi-Fi del ristorante.</string>
+    <string name="print_hub_start_message">Ogni nuovo ordine viene stampato alla sua postazione, anche a schermo spento o con Ordrino in background (una notifica mostra che è attivo). Attivalo su UN solo dispositivo, es. il tablet al banco: tienilo in carica e sul Wi-Fi del ristorante. Ti avvisa quando una stampante finisce la carta.</string>
     <string name="print_hub_start">Stampa qui</string>
     <string name="print_hub_stop_title">Non stampare più le comande qui?</string>
     <string name="print_hub_stop_message">I nuovi ordini appaiono allora solo sugli schermi, a meno che un altro dispositivo li stampi.</string>
@@ -589,4 +589,24 @@ Differenza: %4$s. Di solito scontrini o storni fatti direttamente sulla stampant
     <string name="ticket_change_cancel">ANNULLA %1$d x %2$s</string>
     <string name="ticket_change_add">AGGIUNGI %1$d x %2$s</string>
     <string name="ticket_change_moved">SPOSTA al tavolo %1$d: %2$d x %3$s</string>
+    <!-- Print hub in the background, printer problems (PrintHubService) -->
+    <string name="print_hub_channel">Stampa comande</string>
+    <string name="printer_alert_channel">Problemi stampante</string>
+    <string name="print_hub_running">Stampa comande attiva</string>
+    <string name="print_hub_all_ok">Tutte le stampanti comande funzionano.</string>
+    <string name="print_hub_problem_line">%1$s: %2$s</string>
+    <string name="printer_paper_out">carta finita</string>
+    <string name="printer_cover_open">coperchio aperto</string>
+    <string name="printer_alert_paper_out_title">Stampante %1$s: carta finita</string>
+    <string name="printer_alert_paper_out_text">Inserisci un nuovo rotolo e chiudi il coperchio. Le comande in attesa (%1$d) si stampano poi da sole.</string>
+    <string name="printer_alert_problem_title">La stampante %1$s non stampa</string>
+    <string name="printer_alert_problem_text">%1$s Le comande in attesa (%2$d) si stampano da sole appena funziona di nuovo.</string>
+    <string name="printer_alert_paper_low_title">Stampante %1$s: carta quasi finita</string>
+    <string name="printer_alert_paper_low_text">Tieni pronto un nuovo rotolo.</string>
+    <string name="ticket_reprint_banner">RISTAMPA</string>
+    <string name="ticket_reprint_note">Se parte di questa comanda è già uscita: preparare questo ordine una sola volta.</string>
+    <string name="print_hub_notifications_needed">Consenti le notifiche, così questo dispositivo avvisa quando una stampante comande finisce la carta.</string>
+    <string name="epson_paper_out_title">La stampante è senza carta</string>
+    <string name="epson_paper_out_message">Lo scontrino NON è stato emesso.\n\nInserisci un nuovo rotolo, chiudi il coperchio e premi \"No, stampa di nuovo\". Uno scontrino interrotto viene annullato dalla stampante, quindi non conta due volte.\n\nSolo se è uscito uno scontrino completo con il suo numero, premi \"Sì, è stato stampato\".</string>
+    <string name="epson_paper_low">%1$s: la carta sta finendo. Tieni pronto un nuovo rotolo.</string>
 </resources>

@@ -576,7 +576,7 @@ Differenz: %4$s. Meist Belege oder Stornos direkt am Drucker.</string>
     <string name="print_hub_on">Bons werden von diesem Gerät gedruckt: an</string>
     <string name="print_hub_off">Bons werden von diesem Gerät gedruckt: aus</string>
     <string name="print_hub_start_title">Bons von diesem Gerät drucken?</string>
-    <string name="print_hub_start_message">Solange Ordrino hier offen ist, wird jede neue Bestellung an ihrer Station gedruckt. Nur auf EINEM Gerät einschalten, z. B. dem Tablet an der Theke, und im WLAN des Restaurants lassen.</string>
+    <string name="print_hub_start_message">Jede neue Bestellung wird an ihrer Station gedruckt, auch bei ausgeschaltetem Bildschirm oder wenn Ordrino im Hintergrund ist (eine Benachrichtigung zeigt, dass es läuft). Nur auf EINEM Gerät einschalten, z. B. dem Tablet an der Theke: am Strom und im WLAN des Restaurants lassen. Es meldet, wenn ein Drucker kein Papier mehr hat.</string>
     <string name="print_hub_start">Hier drucken</string>
     <string name="print_hub_stop_title">Bons hier nicht mehr drucken?</string>
     <string name="print_hub_stop_message">Neue Bestellungen erscheinen dann nur auf den Bildschirmen, außer ein anderes Gerät druckt sie.</string>
@@ -589,4 +589,24 @@ Differenz: %4$s. Meist Belege oder Stornos direkt am Drucker.</string>
     <string name="ticket_change_cancel">STORNO %1$d x %2$s</string>
     <string name="ticket_change_add">DAZU %1$d x %2$s</string>
     <string name="ticket_change_moved">AN TISCH %1$d: %2$d x %3$s</string>
+    <!-- Print hub in the background, printer problems (PrintHubService) -->
+    <string name="print_hub_channel">Druck der Bestellbons</string>
+    <string name="printer_alert_channel">Druckerprobleme</string>
+    <string name="print_hub_running">Bestellbons werden gedruckt</string>
+    <string name="print_hub_all_ok">Alle Bondrucker funktionieren.</string>
+    <string name="print_hub_problem_line">%1$s: %2$s</string>
+    <string name="printer_paper_out">Papier leer</string>
+    <string name="printer_cover_open">Klappe offen</string>
+    <string name="printer_alert_paper_out_title">%1$s-Drucker: Papier leer</string>
+    <string name="printer_alert_paper_out_text">Neue Papierrolle einlegen und Klappe schließen. Die wartenden Bons (%1$d) werden dann von selbst gedruckt.</string>
+    <string name="printer_alert_problem_title">%1$s-Drucker druckt nicht</string>
+    <string name="printer_alert_problem_text">%1$s Wartende Bons (%2$d) werden von selbst gedruckt, sobald er wieder geht.</string>
+    <string name="printer_alert_paper_low_title">%1$s-Drucker: Papier geht zu Ende</string>
+    <string name="printer_alert_paper_low_text">Eine neue Papierrolle bereitlegen.</string>
+    <string name="ticket_reprint_banner">NEUDRUCK</string>
+    <string name="ticket_reprint_note">Falls ein Teil dieses Bons schon herauskam: diese Bestellung nur einmal zubereiten.</string>
+    <string name="print_hub_notifications_needed">Benachrichtigungen erlauben, damit dieses Gerät meldet, wenn ein Bondrucker kein Papier mehr hat.</string>
+    <string name="epson_paper_out_title">Der Drucker hat kein Papier</string>
+    <string name="epson_paper_out_message">Der Beleg wurde NICHT ausgestellt.\n\nNeue Papierrolle einlegen, Klappe schließen und „Nein, erneut drucken“ drücken. Ein abgebrochener Beleg wird vom Drucker storniert und nicht doppelt gezählt.\n\nNur wenn ein vollständiger Beleg mit Nummer herauskam, „Ja, er wurde gedruckt“ drücken.</string>
+    <string name="epson_paper_low">%1$s: das Papier geht zu Ende. Eine neue Rolle bereitlegen.</string>
 </resources>
